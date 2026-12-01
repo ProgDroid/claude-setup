@@ -9,6 +9,8 @@ set -uo pipefail
 # Each case supplies its own gate; the ambient environment must never supply it
 # (this script is run inside cloud sessions, which export it).
 unset CLAUDE_CLOUD_SESSION
+# The pending marker the cloud SessionStart run leaves for --after-tool: never the real default.
+EARLIER_CLOUD_MARKER="$(mktemp -d)/default.marker"; export EARLIER_CLOUD_MARKER
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 HOOK="$DIR/earlier-cloud-work.sh"
@@ -267,24 +269,35 @@ lacks "budget gone at the fetch step: nothing listed" "$out" "claude/y"
 P="$(mktemp -d)"; mkproj "$P" alpha; clone_proj "$P" alpha; mkproj "$P" beta; clone_proj "$P" beta
 # Invoke the hook by a RELATIVE path, so a `self="$0"` would not pass.
 mkdir -p "$P/bin" && cp "$HOOK" "$P/bin/earlier-cloud-work.sh"   # a copy beside the repos, so a relative path to it exists
-out="$( cd "$P" && env CLAUDE_CLOUD_SESSION=1 SWITCHBOARD_STATE_DIR="$P/.no-state-dir" bash ./bin/earlier-cloud-work.sh 2>&1 )"
+out="$( cd "$P" && env CLAUDE_CLOUD_SESSION=1 SWITCHBOARD_STATE_DIR="$P/.no-state-dir" EARLIER_CLOUD_MARKER="$P/.m" bash ./bin/earlier-cloud-work.sh 2>&1 )"
 count "no state repo: instruction once" "$out" "isn't attached to this session" 1
 has   "instruction names add_repo" "$out" "Call add_repo for ProgDroid/switchboard-state"
 has   "instruction forbids register_repo_root" "$out" "Do NOT call register_repo_root"
-has   "instruction gives the re-run command: cd to the start dir, absolute script path" "$out" "cd \"$P\" && CLAUDE_CLOUD_SESSION=1 bash \"$P/bin/earlier-cloud-work.sh\" --switchboard-only"
+# e72d: auto mode blocked `bash <plugin-cache script>` as Code from External. Step 3 is now a
+# git read of the attached checkout, and a PostToolUse hook (--after-tool) adds the verdict.
+has   "step 3 is the git command the PostToolUse hook is filtered on" "$out" "run exactly this, on its own: git -C /home/user/switchboard-state rev-parse HEAD"
+lacks "no script for the model to run: no --switchboard-only" "$out" "--switchboard-only"
+lacks "no script for the model to run: no bash command" "$out" "bash \""
+[ -f "$P/.m" ] && [ "$(cat "$P/.m")" = "$P" ] && ok "instruction leaves a marker holding the start dir" || bad "marker: $(cat "$P/.m" 2>&1)"
 has   "instruction skips the clone over a checkout add_repo left" "$out" "If /home/user/switchboard-state already exists and git -C /home/user/switchboard-state rev-parse HEAD succeeds, skip the clone (step 2 still applies)."
 
 P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" can_continue
-out="$(run_hook "$P/proj")"
+out="$(run_hook "$P/proj" EARLIER_CLOUD_MARKER="$P/.m")"
 lacks "state repo present (sibling): no instruction" "$out" "isn't attached"
+[ ! -e "$P/.m" ] && ok "state repo present: no marker" || bad "state repo present: a marker was written"
 P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" can_continue
 mv "$P/switchboard-state" "$P/elsewhere"
 out="$(run_hook "$P/proj" SWITCHBOARD_STATE_DIR="$P/elsewhere")"
 lacks "state repo present (SWITCHBOARD_STATE_DIR): no instruction" "$out" "isn't attached"
 
 P="$(mktemp -d)"; mkproj "$P" claude-setup; clone_proj "$P" claude-setup
-out="$(run_hook "$P")"
+out="$(run_hook "$P" EARLIER_CLOUD_MARKER="$P/.m")"
 lacks "companions only: no instruction" "$out" "isn't attached"
+[ ! -e "$P/.m" ] && ok "companions only: no marker" || bad "companions only: a marker was written"
+# The gate unset (every local session): no instruction, no marker.
+P="$(mktemp -d)"; mkproj "$P" alpha; clone_proj "$P" alpha
+( cd "$P" && env -u CLAUDE_CLOUD_SESSION SWITCHBOARD_STATE_DIR="$P/.no-state-dir" EARLIER_CLOUD_MARKER="$P/.m" bash "$HOOK" >/dev/null 2>&1 )
+[ ! -e "$P/.m" ] && ok "gate unset: no marker" || bad "gate unset: a marker was written"
 
 # 15. --switchboard-only
 sbo() { # sbo <cwd> [env assignments...]: the flag run, gate variable set
@@ -322,6 +335,57 @@ P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" wait;
 E="$(mktemp -d)"
 out="$(sbo "$E" SWITCHBOARD_STATE_DIR="$P/elsewhere")"
 [ "$out" = "switchboard: couldn't check the PC's state (no project repo found from $E)." ] && ok "switchboard-only, no project repo: couldn't-check" || { bad "switchboard-only, no project repo: wrong output"; echo "$out" | sed 's/^/      | /'; }
+
+# 16. --after-tool: the PostToolUse hook (filtered by `if` to `git -C /home/user/switchboard-state *`)
+# that runs the switchboard check in place of the model. Silent without the marker; silent, marker
+# kept, while the state repo is still missing; otherwise one PostToolUse additionalContext JSON
+# carrying the --switchboard-only lines, run from the marker's start dir, and the marker removed.
+aft() { # aft <cwd> [env assignments...]: the hook run, gate variable unset, stdin a PostToolUse payload
+  local cwd="$1"; shift
+  ( cd "$cwd" && printf '%s' '{"hook_event_name":"PostToolUse","tool_name":"Bash"}' \
+      | env -u CLAUDE_CLOUD_SESSION "$@" bash "$HOOK" --after-tool 2>&1 )
+}
+ctx_of() { jq -r '.hookSpecificOutput.additionalContext' <<<"$1" | tr -d '\r'; }
+evt_of() { jq -r '.hookSpecificOutput.hookEventName' <<<"$1" | tr -d '\r'; }
+E="$(mktemp -d)"   # a cwd holding no repo: the hook must use the marker's start dir
+P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" wait
+out="$(aft "$P/proj" EARLIER_CLOUD_MARKER="$P/.m")"
+empty "after-tool, no marker (every session but a pending cloud one): silent, even with a wait verdict" "$out"
+P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; printf '%s' "$P/proj" > "$P/.m"
+out="$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m" SWITCHBOARD_STATE_DIR="$P/.no-state-dir")"
+empty "after-tool, state repo not there yet: silent" "$out"
+[ -f "$P/.m" ] && ok "after-tool, state repo not there yet: marker kept" || bad "after-tool: marker dropped before the state arrived"
+P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" wait; printf '%s' "$P/proj" > "$P/.m"
+out="$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m")"
+[ "$(evt_of "$out")" = PostToolUse ] && ok "after-tool, waiting: PostToolUse JSON" || bad "after-tool, waiting: not PostToolUse JSON: $out"
+c="$(ctx_of "$out")"
+has "after-tool, waiting: the wait line, found from the marker's start dir" "$c" "switchboard: o/r must wait for the PC (PC has 3 unpushed commits), as of 2026-10-16."
+has "after-tool, waiting: the checked-against line" "$c" "switchboard: checked against the PC's state of 2026-10-16."
+[ ! -e "$P/.m" ] && ok "after-tool, delivered: marker removed" || bad "after-tool: marker kept after delivery"
+out="$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m")"
+empty "after-tool, second run: silent (delivered once)" "$out"
+P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" can_continue; printf '%s' "$P/proj" > "$P/.m"
+c="$(ctx_of "$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m")")"
+[ "$c" = "switchboard: checked against the PC's state of 2026-10-16." ] && ok "after-tool, can continue: exactly the checked-against line" || bad "after-tool, can continue: '$c'"
+# Reasons are the PC's free text: quotes and backslashes must still give valid JSON.
+P="$(mktemp -d)"; slugrepo "$P" "https://github.com/o/r.git"; mkstate "$P" wait; printf '%s' "$P/proj" > "$P/.m"
+printf '# slug\tid\tverdict\treasons\no/r\tabc\twait\tsays "hi" at C:%sx\n' '\' > "$P/switchboard-state/verdicts.tsv"
+gitc -C "$P/switchboard-state" commit -qam odd
+c="$(ctx_of "$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m")")"
+has "after-tool: quotes and a backslash survive the JSON" "$c" 'must wait for the PC (says "hi" at C:\x)'
+# A marker naming a directory that is gone: silent, and the marker is dropped (nothing to check).
+P="$(mktemp -d)"; printf '%s' "$P/gone" > "$P/.m"
+out="$(aft "$E" EARLIER_CLOUD_MARKER="$P/.m")"
+empty "after-tool, start dir gone: silent" "$out"
+[ ! -e "$P/.m" ] && ok "after-tool, start dir gone: marker dropped" || bad "after-tool: stale marker kept"
+
+# 17. Registration: PostToolUse on Bash, filtered by `if` to the step-3 command, --after-tool.
+HJ="$DIR/hooks.json"
+reg="$(jq -c '[.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.command | test("earlier-cloud-work.sh"))]' "$HJ" | tr -d '\r')"
+[ "$(jq -r 'length' <<<"$reg" | tr -d '\r')" = 1 ] \
+  && [ "$(jq -r '.[0].if' <<<"$reg" | tr -d '\r')" = 'Bash(git -C /home/user/switchboard-state *)' ] \
+  && [[ "$(jq -r '.[0].command' <<<"$reg" | tr -d '\r')" == *"earlier-cloud-work.sh\" --after-tool" ]] \
+  && ok "hooks.json: PostToolUse Bash, if-filtered, --after-tool" || bad "hooks.json registration: $reg"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

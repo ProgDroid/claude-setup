@@ -303,6 +303,8 @@ describe("dispositionFor", () => {
     ["serena by absolute exe path", e("settings:user", "Stop", '"C:\\tools\\bin\\serena-hooks.exe" cleanup'), "skip", /hand-ported/],
     ["job-state-nudge", e("plugin:personal@progdroid", "PostToolUse", 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/job-state-nudge.sh"'), "cc-only", /backgroundTaskId/],
     ["auto-commit", e("plugin:personal@progdroid", "Stop", 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/auto-commit.sh"'), "bridge", /cloud/],
+    ["earlier-cloud-work SessionStart", e("plugin:personal@progdroid", "SessionStart", 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/earlier-cloud-work.sh"'), "bridge", /marker/],
+    ["earlier-cloud-work --after-tool", e("plugin:personal@progdroid", "PostToolUse", 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/earlier-cloud-work.sh" --after-tool'), "bridge", /marker/],
     ["semgrep SessionEnd", e("plugin:semgrep@claude-plugins-official", "SessionEnd", '"${CLAUDE_PLUGIN_ROOT}/scripts/hook"', { args: ["claude", "SessionEnd"] }), "degraded", /exit/],
   ];
   for (const [name, entry, disp, reason] of rows) {

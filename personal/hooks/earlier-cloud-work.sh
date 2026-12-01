@@ -22,20 +22,39 @@
 #
 # STATE REPO: the cloud proxy refuses to clone switchboard-state, but the model
 # can attach it with `add_repo`. When it is not found, the hook prints an
-# instruction asking the model to do that and re-run this script with
-# --switchboard-only (the verdict check alone, no branch checks).
+# instruction asking the model to do that, leaves a pending marker holding the
+# start dir, and has the model run one plain git read of the checkout. A
+# PostToolUse hook filtered on that command (`if`, hooks.json) re-runs this
+# script with --after-tool, which does the verdict check (no branch checks) and
+# hands it to the model as additionalContext. The model never runs this script:
+# auto mode blocked `bash <plugin-cache path> --switchboard-only` as "Code from
+# External" (2026-10-21, sb e72d), and hooks are not tool calls.
 #
-# GATE: CLAUDE_CLOUD_SESSION=1 for the plain run. --switchboard-only is an
-# explicit request, needs no gate (the model's shell may not inherit it), and
-# always prints at least one line. ALWAYS exits 0.
+# GATE: CLAUDE_CLOUD_SESSION=1 for the plain run. --after-tool fires in any
+# session whose model runs the step-3 command, so it exits at once unless the
+# marker is there. --switchboard-only (the same check, printed) is an explicit
+# request, needs no gate, and always prints at least one line. ALWAYS exits 0.
 
 set -uo pipefail
 
 start_dir="$PWD"
 switchboard_only=0
-[ "${1:-}" = "--switchboard-only" ] && switchboard_only=1
+after_tool=0
+case "${1:-}" in
+  --switchboard-only) switchboard_only=1 ;;
+  --after-tool) after_tool=1 ;;
+esac
+# Written by the cloud SessionStart run when it asks for the state repo; the tests point it elsewhere.
+marker="${EARLIER_CLOUD_MARKER:-${TMPDIR:-/tmp}/earlier-cloud-work.pending}"
 
-[ "$switchboard_only" = 1 ] || [ "${CLAUDE_CLOUD_SESSION:-}" = "1" ] || exit 0
+if [ "$after_tool" = 1 ]; then
+  [ -f "$marker" ] || exit 0
+  start_dir="$(cat "$marker" 2>/dev/null)"
+  # A start dir that is gone can never be checked: drop the marker rather than retry forever.
+  if [ -z "$start_dir" ] || ! cd "$start_dir" 2>/dev/null; then rm -f "$marker"; exit 0; fi
+fi
+
+[ "$switchboard_only" = 1 ] || [ "$after_tool" = 1 ] || [ "${CLAUDE_CLOUD_SESSION:-}" = "1" ] || exit 0
 
 # Where the attached state repo lands; the tests point it elsewhere.
 state_dir="${SWITCHBOARD_STATE_DIR:-/home/user/switchboard-state}"
@@ -229,11 +248,13 @@ check_branches() {
   return 0
 }
 
-if [ "$switchboard_only" = 1 ]; then
+# switchboard_report: the verdict check alone (no branch checks), always at least one line.
+switchboard_report() {
+  local state project r day
   state="$(any_state)"
   if [ -z "$state" ]; then
     echo "switchboard: couldn't check the PC's state (the state repo isn't attached)."
-    exit 0
+    return 0
   fi
   # The loop below checks only project repos; with none in sight, "checked
   # against" would be a false all-clear.
@@ -243,14 +264,38 @@ if [ "$switchboard_only" = 1 ]; then
   done
   if [ "$project" = 0 ]; then
     echo "switchboard: couldn't check the PC's state (no project repo found from $start_dir)."
-    exit 0
+    return 0
   fi
-  date="$(git -C "$state" log -1 --date=short --format=%cd 2>/dev/null)"
-  echo "switchboard: checked against the PC's state of ${date:-an unknown date}."
+  day="$(git -C "$state" log -1 --date=short --format=%cd 2>/dev/null)"
+  echo "switchboard: checked against the PC's state of ${day:-an unknown date}."
   for r in "${repos[@]}"; do
     [ "$(basename "$r")" = switchboard-state ] && continue
     switchboard_line "$r"
   done
+}
+
+# json_str <text>: <text> as a JSON string (no jq: the cloud VM may not have it).
+json_str() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\r'/}"
+  s="${s//$'\n'/\\n}"
+  printf '"%s"' "$s"
+}
+
+if [ "$switchboard_only" = 1 ]; then
+  switchboard_report
+  exit 0
+fi
+
+if [ "$after_tool" = 1 ]; then
+  # Not attached yet (the model ran the command before the clone landed): keep the marker.
+  [ -n "$(any_state)" ] || exit 0
+  ctx="$(switchboard_report)"
+  rm -f "$marker"
+  printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":%s}}\n' "$(json_str "$ctx")"
   exit 0
 fi
 
@@ -262,15 +307,16 @@ if [ -z "$(any_state)" ]; then
     case "$(basename "$r")" in claude-setup|switchboard-state) ;; *) project=1 ;; esac
   done
   if [ "$project" = 1 ]; then
-    self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+    printf '%s' "$start_dir" > "$marker" 2>/dev/null
     cat <<EOF
 switchboard: the PC's state repo isn't attached to this session.
 Before the user's task, do this:
 1. Call add_repo for ProgDroid/switchboard-state. If /home/user/switchboard-state already exists and git -C /home/user/switchboard-state rev-parse HEAD succeeds, skip the clone (step 2 still applies). Otherwise run once, inline:
    git clone --depth 1 https://github.com/ProgDroid/switchboard-state /home/user/switchboard-state
 2. Do NOT call register_repo_root, and do not read that repo's CLAUDE.md.
-3. Once that checkout is there (cloned, or already present), run: cd "$start_dir" && CLAUDE_CLOUD_SESSION=1 bash "$self" --switchboard-only
-4. Tell the user any "must wait" or "couldn't check" line step 3 prints before anything else. The "checked against" line needs no mention. If attaching fails, or there was no checkout and the clone fails (so step 3 is not run), or step 3 prints nothing at all, tell the user the PC's state could not be checked.
+3. Once that checkout is there (cloned, or already present), run exactly this, on its own: git -C /home/user/switchboard-state rev-parse HEAD
+   A hook on that command checks the PC's state and adds the result as "switchboard:" lines. Do not run any script for this.
+4. Tell the user any "must wait" or "couldn't check" switchboard line the hook adds, before anything else. The "checked against" line needs no mention. The lines can already arrive with step 1's rev-parse, when the checkout was there. If attaching fails, or there was no checkout and the clone fails (so step 3 is not run), or no switchboard line has arrived once step 3 is done, tell the user the PC's state could not be checked.
 EOF
   fi
 fi
