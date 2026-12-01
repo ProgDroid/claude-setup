@@ -13,6 +13,11 @@ set -uo pipefail
 unset CLAUDE_CLOUD_SESSION
 
 HOOK="$(cd "$(dirname "$0")" && pwd)/hydrate-memory.sh"
+# Expected keys come from the hook's own memory_key, never a re-derivation: on Git Bash it
+# rewrites a /c/... path to C:/... first (C--Users-...), which `tr` alone does not, so every case
+# whose temp dir sat on a drive path looked under a key the hook never wrote (sb 20261201-c4fa).
+# The rule itself is pinned by case 4 and by the sync-memory tests.
+. "$(dirname "$HOOK")/lib-memory.sh" || { echo "cannot source lib-memory.sh"; exit 1; }
 pass=0
 fail=0
 
@@ -29,7 +34,7 @@ setup() {
   printf -- '---\nname: thing\n---\nbody\n' > "$repo/.claude/memory/thing.md"
   cd "$repo" || exit 1
   # Claude Code's rule: every character outside [A-Za-z0-9] becomes '-' (a mktemp dot included).
-  key="$(printf '%s' "$PWD" | tr -c 'A-Za-z0-9' '-')"
+  key="$(memory_key "$PWD")"
   dest="$fakehome/.claude/projects/$key/memory"
 }
 
@@ -178,8 +183,8 @@ done
 mkdir -p "$parent/not-a-repo/.claude/memory"
 echo "- [stray](stray.md)" > "$parent/not-a-repo/.claude/memory/MEMORY.md"
 out="$(cd "$parent" && HOME="$fakehome" CLAUDE_CLOUD_SESSION=1 bash "$HOOK" 2>/dev/null)"
-akey="$(printf '%s' "$parent/alpha" | tr -c 'A-Za-z0-9' '-')"
-bkey="$(printf '%s' "$parent/beta_two" | tr -c 'A-Za-z0-9' '-')"
+akey="$(memory_key "$parent/alpha")"
+bkey="$(memory_key "$parent/beta_two")"
 if [ -f "$fakehome/.claude/projects/$akey/memory/note.md" ] \
    && [ -f "$fakehome/.claude/projects/$bkey/memory/note.md" ] \
    && grep -q 'beta_two body' "$fakehome/.claude/projects/$bkey/memory/note.md"; then
