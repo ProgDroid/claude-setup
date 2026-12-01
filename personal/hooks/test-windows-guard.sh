@@ -433,6 +433,35 @@ SPLITGIT=$(printf 'git\ncommit -m "$(x)"')
   && ok "git and commit on separate lines do not match (per-line semantics)" \
   || bad "a rule matched across a line break - per-line semantics lost"
 
+# `git commit` must be a COMMAND, and the substitution must sit in THAT command's arguments.
+# Measured 2026-10-18 (aegyptvault-notes): an `sb add` whose note text merely quoted
+# "git commit -m" and "$(" was denied, as was any line holding a commit and an unrelated $(.
+[ "$(verdict_any 'sb add --project x "guard denied git commit -m with $(git rev-list) in it"')" = ALLOW ] \
+  && ok "note text mentioning git commit -m and \$( allowed" \
+  || bad "rule 3 fired on a quoted mention of git commit -m"
+[ "$(verdict_any "sb add --project x 'guard denied git commit -m \"\$(x)\" here'")" = ALLOW ] \
+  && ok "single-quoted mention of a substituted commit allowed" \
+  || bad "rule 3 fired on a single-quoted mention"
+[ "$(verdict_any 'git commit -q -F msg.txt; printf "%s\n" -m "$(date)"')" = ALLOW ] \
+  && ok "-m and \$( in a later command, not the commit's, allowed" \
+  || bad "rule 3 read another command's -m and \$( as the commit's"
+[ "$(verdict_any 'cd x && git commit -m "a $(b)"')" = DENY ] \
+  && ok "a real commit -m with \$( after an earlier command denied" \
+  || bad "rule 3 missed a commit after &&"
+[ "$(verdict_any 'git commit -m "$(cat f)"')" = DENY ] \
+  && ok "git commit -m \"\$(cat f)\" denied" \
+  || bad "rule 3 missed a whole-message substitution"
+[ "$(verdict_any 'git -C repo commit -m "x $(y)"')" = DENY ] \
+  && ok "git -C <dir> commit -m with \$( denied" \
+  || bad "rule 3 missed git -C <dir> commit"
+[ "$(verdict_any 'GIT_AUTHOR_NAME=a git commit -m "x `y`"')" = DENY ] \
+  && ok "an env-prefixed commit -m with a backtick denied" \
+  || bad "rule 3 missed an env-prefixed commit"
+MLMSG=$(printf 'git commit -m "subject\n\nbody $(cat notes)"')
+[ "$(verdict_any "$MLMSG")" = DENY ] \
+  && ok "a multi-line -m message with \$( on a later line denied" \
+  || bad "rule 3 missed \$( on a later line of a quoted message"
+
 echo "== rule 4: Get-Content -replace | Set-Content =="
 
 [ "$(verdict_any '(Get-Content f -Raw) -replace "a","b" | Set-Content f')" = DENY ] \

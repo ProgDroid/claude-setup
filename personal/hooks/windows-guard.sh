@@ -187,20 +187,7 @@ if [[ -z "$deny" ]] && any_line '(^|[[:space:]/|])sed([[:space:]]|$)' sed \
     deny="Never sed a Windows path -- backslashes are live escapes in the replacement half (\\r -> CR, \\f -> form-feed), it exits 0, and only od -c reveals the corruption. Use the Edit/Write tool, or write the path with forward slashes (G:/...) which Python, Git Bash and Win32 all accept."
 fi
 
-# 3. git commit -m containing a backtick or $( -> bash command substitution silently
-#    rewrites the commit message.
-#
-#    FIXED 2026-10-21. "-m" was a substring test, which is wrong both ways. It denied
-#    `git commit -F "$M"` whose message file was handoff-msg.txt (in a command that also
-#    ran $(git diff ...)), and it passed bundled flags such as -qm and -am, where a letter
-#    sits between the dash and the m. Now -m must be a flag: a dash-led token at the start
-#    or after whitespace, letters then m, or --message. Regression: test-windows-guard.sh.
-commit_msg_flag_re='(^|[[:space:]])(-[A-Za-z]*m|--message)([[:space:]="'"'"']|$)'
-if [[ -z "$deny" ]] && any_line 'git[[:space:]]+commit' commit \
-   && [[ "$scan" =~ $commit_msg_flag_re ]] \
-   && [[ "$scan" == *'`'* || "$scan" == *'$('* ]]; then
-    deny="git commit -m with a backtick or \$( triggers command substitution and mangles the message silently. Use: git commit -F - with a single-quoted heredoc (<<'EOF' ... EOF)."
-fi
+# 3. (git commit -m with command substitution) runs after mask_line is defined: see below rule 6.
 
 # 4. PowerShell (Get-Content -Raw) -replace ... | Set-Content -> BOM-less UTF-8 is read as ANSI
 #    and every multibyte char is double-encoded to mojibake.
@@ -319,7 +306,11 @@ mask_quotes() {
     return 0
 }
 
-# mask_line LINE -- one line of mask_quotes, reading and updating the caller's $st.
+# mask_line LINE -- one line of mask_quotes, reading and updating the caller's $st. A command
+# substitution inside double quotes opens with $_sub_open and closes with $_sub_close: ';' for
+# the rules that split at separators, distinct markers for rule 3 (_commit_subst_scan).
+_sub_open=';'
+_sub_close=';'
 mask_line() {
     local rest=$1 lit ch top
     _masked=""
@@ -342,23 +333,67 @@ mask_line() {
                 case "$ch" in
                     \\) _masked+="__"; rest=${rest:1} ;;
                     '"') st=${st%?}; _masked+=" " ;;
-                    '`') st+=B; _masked+=";" ;;
-                    '$') if [[ "$rest" == '('* ]]; then st+=C; _masked+=";"; rest=${rest:1}; else _masked+="_"; fi ;;
+                    '`') st+=B; _masked+=$_sub_open ;;
+                    '$') if [[ "$rest" == '('* ]]; then st+=C; _masked+=$_sub_open; rest=${rest:1}; else _masked+="_"; fi ;;
                 esac ;;
             *)
                 case "$ch" in
                     \\) _masked+="__"; rest=${rest:1} ;;
                     "'") st+=S; _masked+=" " ;;
                     '"') st+=D; _masked+=" " ;;
-                    '`') if [[ "$top" == B ]]; then st=${st%?}; _masked+=";"; else _masked+='`'; fi ;;
+                    '`') if [[ "$top" == B ]]; then st=${st%?}; _masked+=$_sub_close; else _masked+='`'; fi ;;
                     '(') [[ "$top" == C || "$top" == P ]] && st+=P; _masked+="(" ;;
-                    ')') if [[ "$top" == C ]]; then st=${st%?}; _masked+=";"
+                    ')') if [[ "$top" == C ]]; then st=${st%?}; _masked+=$_sub_close
                          elif [[ "$top" == P ]]; then st=${st%?}; _masked+=")"
                          else _masked+=")"; fi ;;
                 esac ;;
         esac
     done
 }
+
+# 3. git commit -m containing a backtick or $( -> bash command substitution silently
+#    rewrites the commit message.
+#
+#    FIXED 2026-10-21. "-m" was a substring test, which is wrong both ways. It denied
+#    `git commit -F "$M"` whose message file was handoff-msg.txt (in a command that also
+#    ran $(git diff ...)), and it passed bundled flags such as -qm and -am, where a letter
+#    sits between the dash and the m. Now -m must be a flag: a dash-led token at the start
+#    or after whitespace, letters then m, or --message. Regression: test-windows-guard.sh.
+#
+#    NARROWED 2026-12-01 (aegyptvault-notes, 2026-10-18). The three tests read the whole
+#    command, so an `sb add` whose note text quoted "git commit -m" and "$(" was denied. Now
+#    `git commit` must be a command word (at the start, or after ; & | ( a backtick or a
+#    substitution, past VAR=x prefixes and git's own options such as -C <dir>), on quote-masked
+#    text, and the -m flag and the substitution must both sit in that commit's own arguments.
+#    Substitutions inside double quotes are marked \x01..\x02 by mask_line, so they are seen
+#    without reading as separators; a line ending outside every quote separates commands, one
+#    ending inside a quoted message does not. Moved below mask_line, which it needs.
+commit_msg_flag_re='(^|[[:space:]])(-[A-Za-z]*m|--message)([[:space:]="'"'"']|$)'
+_commit_word_re='(^|[;&|(`'$'\x01'']|\$\()[[:space:]]*(!?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*|env|command|time|exec|sudo|nice)[[:space:]]+)*git(([[:space:]]+-[Cc][[:space:]]+[^[:space:];&|]+)|([[:space:]]+-[^[:space:];&|]*))*[[:space:]]+commit([[:space:]]|$)'
+_commit_subst_scan() {
+    local LC_ALL=C
+    local line st=N m="" seg
+    local _sub_open=$'\x01' _sub_close=$'\x02'
+    for line in "${scan_lines[@]}"; do
+        mask_line "$line"
+        if [[ "${st: -1}" == N ]]; then m+="$_masked;"; else m+="$_masked "; fi
+    done
+    while [[ "$m" =~ $_commit_word_re ]]; do
+        m=${m#*"${BASH_REMATCH[0]}"}
+        seg=${m%%[;&|)]*}
+        if [[ " $seg" =~ $commit_msg_flag_re ]] \
+           && [[ "$seg" == *$'\x01'* || "$seg" == *'$('* || "$seg" == *'`'* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+if [[ -z "$deny" ]] && [[ "$scan" == *git* && "$scan" == *commit* ]] \
+   && [[ "$scan" =~ $commit_msg_flag_re ]] \
+   && [[ "$scan" == *'`'* || "$scan" == *'$('* ]] \
+   && _commit_subst_scan; then
+    deny="git commit -m with a backtick or \$( triggers command substitution and mangles the message silently. Use: git commit -F - with a single-quoted heredoc (<<'EOF' ... EOF)."
+fi
 
 if [[ -z "$deny" ]] && [[ "$tool" == "Bash" ]] && [[ "$scan" == *grep* ]] \
    && [[ "$scan" == *-*[iy]* || "$scan" == *ignore-case* ]] \
