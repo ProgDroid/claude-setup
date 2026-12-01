@@ -1579,6 +1579,33 @@ describe("studio (OPENCODE_STUDIO=1)", () => {
     expect(parityOf(out)[0].text.startsWith("SS-CONTEXT")).toBe(true);
   });
 
+  // f61a: the superpowers bootstrap (991 tokens) only says to load skills through a `skill` tool,
+  // which studio's agent does not grant. The control is "superpowers adapter present" above.
+  test("superpowers adapter installed: not loaded under studio (no skills path, no transform)", async () => {
+    const H = harness({ env: { OPENCODE_STUDIO: "1" } });
+    H.h.w(path.join(H.h.sp, ".opencode", "plugins", "superpowers.js"), [
+      "export const SuperpowersPlugin = async () => ({",
+      "  config: async (c) => { c.skills = c.skills || {}; c.skills.paths = c.skills.paths || []; c.skills.paths.push('SP-MARK'); },",
+      "  'experimental.chat.messages.transform': async (_i, o) => { o.messages.push('SP-TRANSFORM'); },",
+      "});",
+    ].join("\n"));
+    const v1 = await H.make();
+    const cfg = {};
+    await v1.config(cfg);
+    expect(cfg.skills?.paths ?? []).not.toContain("SP-MARK");
+    const o = { messages: [] };
+    await v1["experimental.chat.messages.transform"]({}, o);
+    expect(o.messages).toEqual([]);
+  });
+
+  test("superpowers adapter missing: no adapter problem under studio (it is never looked for)", async () => {
+    const H = harness({ env: { OPENCODE_STUDIO: "1" } });
+    const v1 = await H.make();
+    await v1.config({});
+    await say(v1, "ses_sp");
+    expect(H.logs.join("\n")).not.toContain("superpowers 7.0.0 OC adapter unavailable");
+  });
+
   test("a PreToolUse deny still blocks under studio", async () => {
     const H = harness({ env: { OPENCODE_STUDIO: "1" } });
     const v1 = await H.make();
