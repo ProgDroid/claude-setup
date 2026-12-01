@@ -31,9 +31,11 @@ check_ci() {
 }
 
 # candidates <repo> -> {"items":[{"text","source":"<path>:<line>"}]}
-# Unchecked "- [ ]" lines in tracked docs/**/plans/*.md, whole-word TODO/FIXME inside a comment
-# (or a markdown list item / html comment) in tracked text files, and list items under a
-# "## Open" heading in tracked docs/**/*.md. Vendored/generated paths are skipped, items over
+# Unchecked "- [ ]" lines in tracked docs/**/plans/*.md (except "**Step N: ...**" step lines,
+# which a finished plan leaves unticked: switchboard 2026-10-19 got 50 of them and nothing else),
+# whole-word TODO/FIXME inside a comment (or a markdown list item / html comment) in tracked text
+# files, and list items under an Open, Still open, Deferred or Backlog heading (level 2 or deeper,
+# any case) in tracked docs/**/*.md and **/*-result.md. Vendored/generated paths are skipped, items over
 # 200 chars are dropped. Sorted by path then line, deduped by text (first wins), capped at 50.
 # Tracked files only: untracked and ignored are never read. Filenames reach awk via ENVIRON.
 candidates() {
@@ -42,18 +44,19 @@ candidates() {
     while IFS= read -r -d '' f; do
       F="$f" awk '{ sub(/\r$/, "") }
         match($0, /^[ \t]*[-*][ \t]+\[ \][ \t]*/) { t = substr($0, RLENGTH + 1); sub(/[ \t]+$/, "", t);
+          if (t ~ /^\*\*Step[ \t0-9]/) next
           if (t != "") printf "%s\t%d\t%s\n", ENVIRON["F"], NR, t }' "$repo/$f"
     done < <(git -C "$repo" ls-files -z -- ':(glob)docs/**/plans/*.md')
     while IFS= read -r -d '' f; do
       F="$f" awk '{ sub(/\r$/, "") }
         /^[ \t]*(```|~~~)/ { fence = !fence; next }
         fence { next }
-        /^#+[ \t]/ { open = ($0 ~ /^##[ \t]+Open([ \t]|$)/); next }
+        /^#+[ \t]/ { h = tolower($0); open = (h ~ /^##+[ \t]+(open|still[ \t]+open|deferred|backlog)([ \t:]|$)/); next }
         open && match($0, /^[ \t]*([-*+]|[0-9]+\.)[ \t]+/) { t = substr($0, RLENGTH + 1);
           sub(/^\[ \][ \t]*/, "", t)
           if (t ~ /^\[[xX]\]/) next
           sub(/[ \t]+$/, "", t); if (t != "") printf "%s\t%d\t%s\n", ENVIRON["F"], NR, t }' "$repo/$f"
-    done < <(git -C "$repo" ls-files -z -- ':(glob)docs/**/*.md')
+    done < <(git -C "$repo" ls-files -z -- ':(glob)docs/**/*.md' ':(glob)**/*-result.md')
     while IFS= read -r -d '' f; do
       F="$f" awk '{ sub(/\r$/, "") }
         match($0, /(^|[^A-Za-z0-9_])(TODO|FIXME)([^A-Za-z0-9_]|$)/) {
