@@ -215,8 +215,10 @@ Ask only what `due` offered and what is not already in place.
   alone.
 - **`beads-seed`**, only when Beads is set up. Show `candidates`' items (text and source) as a list,
   and let the user pick which become issues. **Look at where the candidates come from first.**
-  `candidates` lists unchecked plan boxes, and in a repo whose plans never tick their boxes those
-  are finished milestones: in swarm-music on 2026-10-21, all 50 came from the shipped M1 plan.
+  `candidates` lists unchecked plan boxes (minus `**Step N: ...**` step lines), TODO/FIXME
+  comments, and list items under Open, Still open, Deferred or Backlog headings in `docs/**/*.md`
+  and `**/*-result.md`. In a repo whose plans never tick their boxes those boxes are still
+  finished milestones: in swarm-music on 2026-10-21, all 50 came from the shipped M1 plan.
   When that is the case, say so. Then offer the open work the records and the parent plan name, or
   a read-only sweep of the docs and memory. Have that sweep mark each item OPEN, DONE or UNKNOWN
   with what it searched, because a deferred list decays like the code it tracks. Create each picked one with `bd create`, and confirm
