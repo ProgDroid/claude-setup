@@ -1535,3 +1535,53 @@ describe("m6: a CC Edit deny beats plan's re-asserted plan-file edit allow", () 
     expect(Object.values(cfg.agent.plan.permission.edit).filter((v) => v === "allow")).toHaveLength(2);
   });
 });
+
+// e781/6271: studio (a local model on an 8,000-token first-turn budget, launched with
+// OPENCODE_STUDIO=1) gets neither ~/.claude/rules files nor SessionStart hook output. Its safety
+// layers (permissions, PreToolUse guards) and UserPromptSubmit stay.
+describe("studio (OPENCODE_STUDIO=1)", () => {
+  const STYLE = (H) => path.join(H.h.home, ".claude", "rules", "style.md");
+  const cfgOf = () => ({ instructions: ["/pre/rules.md"], permission: { bash: { "rm -rf *": "deny" } } });
+
+  test("config: rules files are not appended; instructions already set stay; permissions still layered", async () => {
+    const H = harness({ env: { OPENCODE_STUDIO: "1" } });
+    const cfg = cfgOf();
+    await (await H.make()).config(cfg);
+    expect(cfg.instructions).toEqual(["/pre/rules.md"]);
+    expect(cfg.permission.bash["rm -rf *"]).toBe("deny");
+    expect(cfg.permission.bash["git status"]).toBe("allow");
+  });
+
+  test("control: OPENCODE_STUDIO unset or 0 appends the rules files", async () => {
+    for (const env of [{}, { OPENCODE_STUDIO: "0" }]) {
+      const H = harness({ env });
+      const cfg = cfgOf();
+      await (await H.make()).config(cfg);
+      expect(cfg.instructions).toContain(STYLE(H));
+    }
+  });
+
+  test("delivery: no SessionStart hook runs; the parity line and UserPromptSubmit context still arrive", async () => {
+    const H = harness({ env: { OPENCODE_STUDIO: "1" } });
+    const v1 = await H.make();
+    const out = await say(v1, "ses_st");
+    expect(H.cmds("SessionStart")).toEqual([]);
+    const parity = parityOf(out);
+    expect(parity).toHaveLength(1);
+    expect(parity[0].text).not.toContain("SS-CONTEXT");
+    expect(out.parts.some((p) => typeof p.text === "string" && p.text.includes("UPS-CONTEXT"))).toBe(true);
+  });
+
+  test("control: without studio the SessionStart hook runs and its context leads the parity part", async () => {
+    const H = harness();
+    const out = await say(await H.make(), "ses_ctl");
+    expect(H.cmds("SessionStart").length).toBeGreaterThan(0);
+    expect(parityOf(out)[0].text.startsWith("SS-CONTEXT")).toBe(true);
+  });
+
+  test("a PreToolUse deny still blocks under studio", async () => {
+    const H = harness({ env: { OPENCODE_STUDIO: "1" } });
+    const v1 = await H.make();
+    await expect(v1["tool.execute.before"]({ tool: "bash", sessionID: "s", callID: "c1" }, { args: { command: "rm -rf build" } })).rejects.toThrow("no rm allowed");
+  });
+});
