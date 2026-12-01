@@ -204,6 +204,10 @@ class Block extends Error {}
 
 export async function createV1(ctx = {}, deps = {}) {
   const env = deps.env ?? process.env;
+  // Studio (dotfiles' `studio` launcher: a local model on an 8,000-token first-turn budget, its own
+  // process) gets no ~/.claude/rules files and no SessionStart hook output (sb e781/6271).
+  // Permissions, PreToolUse guards and UserPromptSubmit still apply.
+  const studio = env.OPENCODE_STUDIO === "1";
   const home = deps.home ?? os.homedir();
   // One path computation for both the file written and the path the parity line shows.
   const logFile = ocPaths(env).logFile;
@@ -493,7 +497,7 @@ export async function createV1(ctx = {}, deps = {}) {
     try {
       started.add(sid);
       const contexts = [];
-      const ss = hooksFor("SessionStart").filter((h) => matches(h.matcher, "startup"));
+      const ss = studio ? [] : hooksFor("SessionStart").filter((h) => matches(h.matcher, "startup"));
       if (ss.length) {
         for (const { it } of await run(ss, buildInput("SessionStart", { sessionId: sid, cwd: projectDir, source: "startup" }))) {
           if (it.context) contexts.push(it.context);
@@ -676,7 +680,7 @@ export async function createV1(ctx = {}, deps = {}) {
           cfg.permission = pa.permission;
           applied = true;
           cfg.command = { ...(isObj(cfg.command) ? cfg.command : {}), ...pa.command };
-          cfg.instructions = dedupe([...(Array.isArray(cfg.instructions) ? cfg.instructions : []), ...inv.instructions]);
+          if (!studio) cfg.instructions = dedupe([...(Array.isArray(cfg.instructions) ? cfg.instructions : []), ...inv.instructions]);
         }
       } catch (e) {
         fail("config", e);

@@ -6,6 +6,7 @@
     { "script": "serena-hooks", "disposition": "skip", "reason": "OC equivalents are hand-ported hooks; serena-hooks has no opencode client" },
     { "script": "job-state-nudge.sh", "disposition": "cc-only", "reason": "Keys on tool_response.backgroundTaskId, which OC never supplies" },
     { "script": "auto-commit.sh", "disposition": "bridge", "reason": "A no-op outside cloud sessions, by its own design" },
+    { "script": "earlier-cloud-work.sh", "disposition": "bridge", "reason": "A no-op outside cloud sessions: the plain run gates on CLAUDE_CLOUD_SESSION, and --after-tool exits at once without the marker only that run writes" },
     { "plugin": "semgrep@claude-plugins-official", "event": "SessionEnd", "disposition": "degraded", "reason": "Best-effort on process exit" }
   ]
 }

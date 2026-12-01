@@ -75,6 +75,17 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git -C /home/user/switchboard-state *)",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/earlier-cloud-work.sh\" --after-tool",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
