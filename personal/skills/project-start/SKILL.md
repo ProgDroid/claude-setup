@@ -140,6 +140,7 @@ a temporary file holding a fake key, runs the pre-commit hook, and removes the f
 ```bash
 bash "$R" check public-sweep "$REPO" > "$RT/chk/public-sweep.json"
 bash "$R" check secret-scan "$REPO" > "$RT/chk/secret-scan.json"
+bash "$R" check gitleaks-rules "$REPO" > "$RT/chk/gitleaks-rules.json"
 bash "$R" check untracked-docs "$REPO" > "$RT/chk/untracked-docs.json"
 bash "$R" check ci "$REPO" > "$RT/chk/ci.json"
 bash "$R" check handoff "$REPO" > "$RT/chk/handoff.json"
@@ -167,6 +168,7 @@ block ("fix will not upgrade it") is never rewritten; it stays as the check foun
 pr() { [ "$(jq -r .status "$RT/chk/$1.json" 2>/dev/null | tr -d '\r')" = present ]; }
 pr beads && bash "$R" fix beads "$REPO" > "$RT/out/beads.json"
 pr secret-scan && bash "$R" fix secret-scan "$REPO" --proved > "$RT/out/secret-scan.json"
+pr gitleaks-rules && bash "$R" fix gitleaks-rules "$REPO" > "$RT/out/gitleaks-rules.json"
 pr handoff && bash "$R" fix handoff "$REPO" > "$RT/out/handoff.json"
 cat "$RT"/out/*.json
 ```
@@ -182,6 +184,15 @@ Ask only what `due` offered and what is not already in place.
   hooks, inside Beads' hook when Beads is set up. `unknown` with "gitleaks not found": offer to
   install gitleaks; until then the step stays open. `failed`: show the detail; the proof names what
   went wrong.
+- **`gitleaks-rules`.** gitleaks' default rules miss Anthropic keys shaped `sk-ant-usr01-...`, and
+  the scan above loads a `.gitleaks.toml` at the top of the repo by itself. The check proves the
+  repo's config on one fake key per shape (`gitleaks stdin`, nothing staged). `absent` with "no
+  .gitleaks.toml": offer the house config (the defaults plus `anthropic-any-key`); on yes, run
+  `bash "$R" fix gitleaks-rules "$REPO" > "$RT/out/gitleaks-rules.json"`. `absent` with "misses":
+  the repo has its own config, which the script never edits. Show the `[[rules]]` block from
+  `house/gitleaks.toml` (and `[extend] useDefault = true` if theirs lacks it) as a diff to append;
+  on yes, append it and confirm with `bash "$R" check gitleaks-rules "$REPO"`. `unknown`: no
+  gitleaks to prove it, as for `secret-scan`.
 - **`stack-checks`**, when step 3 left it `absent` with "needs ask": show the policy the standards
   skill prescribes (for a Cargo workspace, `[workspace.lints.clippy]` in the root and
   `[lints] workspace = true` in each member; for Python a ruff config; for Flutter
@@ -356,7 +367,7 @@ repo, on a machine with every tool, leaves it empty.
 | `absent` | `stack` (no stack detected) | `none` |
 | `absent` | a check whose ask was accepted and whose fix then ran | that fix's status, by this table |
 | `absent` | a fix that still reports it after the user's answer (e.g. they kept their own session routine) | `declined` |
-| no script | an accepted ask you did yourself: `workspace`, a `ci` workflow, `beads-seed` issues, a `stack-checks` policy, the `parking-lot` house rule, `beads-metrics` turned off | `done`; then re-run its `check` where one exists and record what that says |
+| no script | an accepted ask you did yourself: `workspace`, a `ci` workflow, `beads-seed` issues, a `stack-checks` policy, the `gitleaks-rules` rule in the repo's own config, the `parking-lot` house rule, `beads-metrics` turned off | `done`; then re-run its `check` where one exists and record what that says |
 | declined (the user said no) | any ask | `declined` |
 | cut off before it finished | any | `interrupted` |
 | no script | `beads-seed` without Beads; with no candidates | `na`; `none` |

@@ -47,6 +47,11 @@
       "version": 1
     },
     {
+      "id": "gitleaks-rules",
+      "kind": "ask",
+      "version": 1
+    },
+    {
       "id": "workspace",
       "kind": "ask",
       "version": 1

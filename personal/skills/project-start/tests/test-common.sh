@@ -7,7 +7,7 @@
 echo "== steps.json =="
 sj="$(steps_json)"
 [ -f "$sj" ] && ok "steps_json names an existing file" || bad "steps_json: $sj"
-exp='preflight beads stack lessons traps stack-checks oracle public-sweep secret-scan workspace untracked-docs parking-lot beads-seed beads-metrics ci baseline handoff commit record'
+exp='preflight beads stack lessons traps stack-checks oracle public-sweep secret-scan gitleaks-rules workspace untracked-docs parking-lot beads-seed beads-metrics ci baseline handoff commit record'
 [ "$(jq -r '.steps|map(.id)|join(" ")' "$sj")" = "$exp" ] && ok "19 step ids in spec order" || bad "ids: $(jq -r '.steps|map(.id)|join(" ")' "$sj")"
 [ "$(jq -c '[.steps[].version]|unique' "$sj")" = '[1]' ] && [ "$(jq .ritual_version "$sj")" = 1 ] && ok "all versions 1, ritual_version 1" || bad "versions"
 [ "$(jq -r '.steps[]|select(.id=="stack-checks")|.kind' "$sj")" = ask ] && [ "$(jq -r '.steps[]|select(.id=="preflight")|.kind' "$sj")" = check ] \
