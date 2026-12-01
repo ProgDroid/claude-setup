@@ -120,6 +120,20 @@ out="$(cand "$r")"
 [ "$(jq -c '[.items[].text]' <<<"$out")" = '["numbered one","bullet two","still open","third"]' ] \
   && ok "candidates_open_exact_heading_fences_numbered" || bad "candidates_open: $out"
 
+# Shipped-plan noise and the sources the real open work lives in (switchboard, 2026-10-19: 50 items,
+# every one a "- [ ] **Step N: ...**" line of a finished plan; the open work sat in records under
+# Deferred/Backlog headings and in acceptance/*-result.md under "Still open").
+r="$(mkrepo)"; mkdir -p "$r/docs/superpowers/plans" "$r/docs/superpowers/records" "$r/acceptance"
+printf '# Plan\n- [ ] **Step 1: Run the tests**\n- [ ]   **Step 2:** Commit\n- [ ] Wire the parser\n' > "$r/docs/superpowers/plans/p.md"
+printf '# Record\n- not open\n## Deferred\n- retry on 429\n### Backlog\n- dark mode\n## Shipped\n- no\n' > "$r/docs/superpowers/records/r.md"
+printf '# Result\n## Still open\n- flaky timer test\n## Passed\n- no\n' > "$r/acceptance/x-result.md"
+printf '## Still open\n- not a result file\n' > "$r/acceptance/notes.md"
+git -C "$r" add -A; git -C "$r" commit -q -m c
+out="$(cand "$r")"
+got="$(jq -c '[.items[]|.text+"@"+.source]' <<<"$out")"
+want='["flaky timer test@acceptance/x-result.md:3","Wire the parser@docs/superpowers/plans/p.md:4","retry on 429@docs/superpowers/records/r.md:4","dark mode@docs/superpowers/records/r.md:6"]'
+[ "$got" = "$want" ] && ok "candidates_skip_plan_steps_read_deferred_backlog_still_open" || bad "candidates_sources: $got"
+
 # gh timeout. Good = the 10 s timeout plus overhead; bad = the stub's 120 s. The 35 s bound sits
 # near their geometric mean, so neither a loaded machine nor a lost timeout lands on the wrong side.
 r="$(mkrepo)"; mkdir -p "$TMPROOT/stub-slow"

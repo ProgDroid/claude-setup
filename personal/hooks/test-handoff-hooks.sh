@@ -261,7 +261,7 @@ echo "== SessionStart: silence =="
 
 v="$(std_repo ss-silent)"
 cm "$v" "agent work" "$AGENT"                  # a violation: agent commit after the anchor
-for s in resume clear fork; do
+for s in resume fork; do
   run "$SS" "$(p_ss "$s" "$v")"
   silent && ok "session_start_${s}_is_silent" || bad "$s spoke: $(show)"
 done
@@ -269,6 +269,10 @@ run "$SS" "$(jq -nc --arg c "$v" '{session_id:"t", cwd:$c, hook_event_name:"Sess
 silent && ok "session_start_without_source_is_silent" || bad "no source spoke"
 run "$SS" "$(p_ss startup "$v")"
 [ "$EVT" = SessionStart ] && has "ended without a handoff" && ok "control_startup_speaks_with_the_marker" || bad "control startup: $(show)"
+# /clear starts a fresh context, so it gets the startup routine (sb note 20261126-c2ca).
+run "$SS" "$(p_ss clear "$v")"
+[ "$EVT" = SessionStart ] && has "ended without a handoff" && has "End of session" \
+  && ok "session_start_clear_speaks_like_startup" || bad "clear: $(show)"
 nm="$(mkrepo ss-nomark)"; cm "$nm" "handoff: x" "$AGENT"; cm "$nm" "agent" "$AGENT"
 run "$SS" "$(p_ss startup "$nm")"; silent && ok "startup_silent_without_marker" || bad "startup no marker: $(show)"
 run "$SS" "$(p_ss compact "$nm")"; silent && ok "compact_silent_without_marker" || bad "compact no marker: $(show)"
@@ -668,8 +672,8 @@ echo "== hooks.json registration =="
 HJ="$HOOKS/hooks.json"
 jq -e . "$HJ" >/dev/null 2>&1 && ok "hooks_json_is_valid" || bad "hooks.json invalid"
 q() { jq -r "$1" "$HJ" 2>/dev/null | tr -d '\r'; }
-[ "$(q '[.hooks.SessionStart[] | select(.matcher=="startup|compact") | .hooks[] | .command] | join(",")')" = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/handoff-session-start.sh"' ] \
-  && ok "session_start_registered_with_startup_compact_matcher" || bad "SessionStart entry"
+[ "$(q '[.hooks.SessionStart[] | select(.matcher=="startup|clear|compact") | .hooks[] | .command] | join(",")')" = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/handoff-session-start.sh"' ] \
+  && ok "session_start_registered_with_startup_clear_compact_matcher" || bad "SessionStart entry"
 [ "$(q '[.hooks.PostToolUse[] | select(.matcher=="Bash|PowerShell") | .hooks[] | .command | select(test("handoff"))] | join(",")')" = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/handoff-post-tool.sh"' ] \
   && ok "post_tool_registered_for_bash_powershell" || bad "PostToolUse Bash|PowerShell entry"
 [ "$(q '[.hooks.PostToolUse[] | select(.matcher=="Edit|Write|MultiEdit") | .hooks[] | .command] | join(",")')" = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/handoff-post-tool.sh"' ] \

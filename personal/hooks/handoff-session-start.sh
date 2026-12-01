@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart (matcher startup|compact) -- the session-start half of the NEXT.md handoff.
+# SessionStart (matcher startup|clear|compact) -- the session-start half of the NEXT.md handoff.
 #
 # WHY THIS EXISTS
 #   The handoff routine (skills/handoff/SKILL.md) starts every session by asking the developer how
@@ -8,7 +8,8 @@
 #   anchor and the changes and puts them, with the question, into the agent's context.
 #
 # WHEN IT SPEAKS (only in a repo carrying .claude/handoff.json; silent everywhere else)
-#   source startup  the question, then either the last 10 commits to PICK from (no anchor) or the
+#   source startup  (and clear: /clear starts a fresh context, so it gets the same routine)
+#                   the question, then either the last 10 commits to PICK from (no anchor) or the
 #                   commits since the anchor, tagged [agent]/[other], the uncommitted changes and
 #                   the marker's `paths` diff; plus "the last session ended without a handoff"
 #                   when agent commits sit after the anchor; plus the end-of-session duty.
@@ -18,7 +19,7 @@
 #                   are the expected state: counted, with "hand off after the merge", never MISSED.
 #   source compact  only the handoff reminder, and only when agent commits sit after the anchor:
 #                   a compaction means a long session is about to lose its working memory.
-#   anything else   (resume, clear, fork) silent. The matcher should already keep them out; the
+#   anything else   (resume, fork) silent. The matcher should already keep them out; the
 #                   check here makes a matcher mismatch fail safe.
 #
 # Output: {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":...}}, which
@@ -41,7 +42,7 @@ case "$0" in */*) here="${0%/*}" ;; *) here=. ;; esac
 
 ho_json_field "$json" source || exit 0
 src="$HO_FIELD"
-case "$src" in startup|compact) ;; *) exit 0 ;; esac
+case "$src" in startup|clear|compact) ;; *) exit 0 ;; esac
 cwd="$PWD"
 ho_json_field "$json" cwd && [ -n "$HO_FIELD" ] && cwd="$HO_FIELD"
 ho_marker "$cwd" || exit 0

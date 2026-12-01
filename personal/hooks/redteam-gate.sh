@@ -95,22 +95,30 @@ msg="${msg} FIXED CHECK, separate from the three objections: find every sentence
 # improves the code, so this is a stop condition on substance, not a cap on rounds,
 # and it does not ask for a token-cost estimate (the user knows the costs).
 msg="${msg} ROUND BALANCE: further red-team rounds earn their keep while their fixes improve what is being built, and some nagging is an acceptable price. Recommend stopping when two consecutive rounds produce no substantive fix -- objections only about hypothetical downstream consumers, re-arguments of decisions the user already settled, or fixes that are cosmetic."
-msg="${msg} REPORTING CONTRACT: the subagent must WRITE its complete review to docs/superpowers/reviews/ -- same date and topic as the artifact under review, with a -redteam.md suffix -- and RETURN only its three objections as one line each plus that path, nothing more. A long report does not survive the trip back: it arrives truncated, and recovering the tail costs another round trip."
+# The review's file name is keyed to the artifact kind. Changed 2026-12-01 (character-pipeline,
+# 2026-10-30): told only "same date and topic, -redteam.md suffix", a subagent filed a SPEC review
+# as <date>-<topic>-redteam.md, which is the plan's stem plus -redteam, so the plan's first write
+# was treated as a rewrite. A spec's review is <spec stem>-redteam.md (the stem keeps -design);
+# a plan's is <plan stem>-plan-redteam.md.
+stem=${norm##*/}; stem=${stem%.md}
+if [[ "$kind" == "plan" ]]; then review_key="${stem}-plan-redteam"; else review_key="${stem}-redteam"; fi
+msg="${msg} REPORTING CONTRACT: the subagent must WRITE its complete review to docs/superpowers/reviews/ as ${review_key}.md -- this exact name, which keys the review to this ${kind} so a spec's review never passes for its plan's -- and RETURN only its three objections as one line each plus that path, nothing more. A long report does not survive the trip back: it arrives truncated, and recovering the tail costs another round trip."
 
 # Rewrite of an artifact that already has a review. Added 2026-10-28 (cli-timer): a spec
 # rewritten to fold in its own red team's findings fired the full gate again, and the user
 # chose to skip a second pass on what was by then a one-line change. Since Write fires on
 # every full rewrite, a review already on disk under the contract's name means this is a
-# revision: the user decides whether it earns another review. The glob is the artifact's
-# own stem, so a spec's -design-redteam.md never counts as its plan's review.
-stem=${norm##*/}; stem=${stem%.md}
+# revision: the user decides whether it earns another review. The glob is the kind-keyed name
+# from the reporting contract, so a spec's review never counts as its plan's. A plan review filed
+# before the key existed (<plan stem>-redteam.md) cannot be told from a spec review missing its
+# -design, so it no longer counts: that plan's rewrite gets the full gate, the safe direction.
 reviews="${norm%/docs/superpowers/*}/docs/superpowers/reviews"
 shopt -s nullglob
-prior=("$reviews/${stem}-redteam"*.md)
+prior=("$reviews/${review_key}"*.md)
 shopt -u nullglob
 if [[ ${#prior[@]} -gt 0 ]]; then
     short="Red-team gate: ${kind} rewritten after its review -- ask before a second pass."
-    msg="RED-TEAM GATE (${kind}, rewrite). ${norm} already has a red-team review: docs/superpowers/reviews/${prior[0]##*/}. If this rewrite only folds in that review's findings or decisions the user already made, do not dispatch a second review: tell the user the gate fired on a revision, recommend skipping a second pass, and ask the user. If the rewrite changes what gets built (a new approach, new scope, a reversed decision), run the full gate below, but have the second review write to a -redteam-2.md file (or the next free number) so the first review is kept. The full gate: ${msg}"
+    msg="RED-TEAM GATE (${kind}, rewrite). ${norm} already has a red-team review: docs/superpowers/reviews/${prior[0]##*/}. If this rewrite only folds in that review's findings or decisions the user already made, do not dispatch a second review: tell the user the gate fired on a revision, recommend skipping a second pass, and ask the user. If the rewrite changes what gets built (a new approach, new scope, a reversed decision), run the full gate below, but have the second review write to ${review_key}-2.md (or the next free number) so the first review is kept. The full gate: ${msg}"
 fi
 
 if command -v jq >/dev/null 2>&1; then

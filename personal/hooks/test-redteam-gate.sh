@@ -133,6 +133,17 @@ for label in spec plan; do
     && ok "$label names the review filename suffix" \
     || bad "$label does not name the review file suffix"
 
+  # The review file's name is keyed to the artifact kind (character-pipeline 2026-10-30):
+  # with only "same date and topic" to go on, a spec review was filed as
+  # <date>-<topic>-redteam.md and then passed for the plan's review.
+  case "$label" in
+    spec) want="2026-09-06-thing-design-redteam.md" ;;
+    plan) want="2026-09-06-thing-plan-redteam.md" ;;
+  esac
+  has "as $want" "$body" \
+    && ok "$label names its exact, kind-keyed review file" \
+    || bad "$label does not name the exact review file $want"
+
   # Added 2026-10-05 (probe-failures section 20): the implicature check rides on
   # BOTH gates, independent of gstack.
   has "FIXED CHECK" "$body" && has "decomposed until its parts sum" "$body" \
@@ -189,10 +200,22 @@ has "RED-TEAM GATE (plan)" "$p_first" && ! has "already has a red-team review" "
   && ok "the spec's review does not count as a review of the plan" \
   || bad "the plan was treated as reviewed because its spec was"
 
+# The case that bit (character-pipeline 2026-10-30): a spec review filed WITHOUT -design.
+# A kindless name cannot be told apart from a plan review, so it never counts for the plan.
 : > "$R/docs/superpowers/reviews/2026-10-28-thing-redteam.md"
-has "already has a red-team review" "$(ctx "$RPLAN" "$NO")" \
+p_kindless="$(ctx "$RPLAN" "$NO")"
+has "RED-TEAM GATE (plan)" "$p_kindless" && ! has "already has a red-team review" "$p_kindless" \
+  && ok "a kindless -redteam.md (a spec review missing -design) does not count for the plan" \
+  || bad "a kindless review suppressed the plan gate's first run"
+
+: > "$R/docs/superpowers/reviews/2026-10-28-thing-plan-redteam.md"
+p_again="$(ctx "$RPLAN" "$NO")"
+has "already has a red-team review" "$p_again" && has "2026-10-28-thing-plan-redteam.md" "$p_again" \
   && ok "a plan rewritten after its review names that review" \
   || bad "a plan rewrite did not notice its existing review"
+has "plan-redteam-2.md" "$p_again" \
+  && ok "a plan's second review keeps the plan key" \
+  || bad "a plan's second review would drop the plan key"
 
 raw "$RSPEC" "$NO" | jq -e . >/dev/null 2>&1 \
   && ok "rewrite output is valid JSON" \

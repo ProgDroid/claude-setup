@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { findBash, killTree, plan, runAll, runHook, sweepSet, timeoutFor, sysExe, WIN_TOOLS } from "../core/runner.js";
+import { findBash, killTree, mergeEnv, plan, runAll, runHook, sweepSet, timeoutFor, sysExe, WIN_TOOLS } from "../core/runner.js";
 import { interpret } from "../core/protocol.js";
 
 const WIN = process.platform === "win32";
@@ -20,21 +20,6 @@ const mkRoot = (name = "has space") => {
 afterAll(() => tmps.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 
 const input = { hook_event_name: "PreToolUse", tool_name: "Bash" };
-
-// Newest semgrep install by numeric semver (never .in_use, never lexical order).
-function semgrepScripts() {
-  const base = path.join(os.homedir(), ".claude", "plugins", "cache");
-  const found = [];
-  for (const mk of fs.existsSync(base) ? fs.readdirSync(base) : []) {
-    const d = path.join(base, mk, "semgrep");
-    if (!fs.existsSync(d)) continue;
-    for (const v of fs.readdirSync(d)) if (/^\d+\.\d+\.\d+/.test(v) && fs.existsSync(path.join(d, v, "scripts", "hook"))) found.push(path.join(d, v));
-  }
-  if (!found.length) throw new Error("RF1 exec-form test needs semgrep's real scripts/hook under ~/.claude/plugins/cache/*/semgrep/<semver>/ and found none. Install the semgrep plugin; this test must not skip.");
-  const key = (p) => path.basename(p).split(/[.-]/).slice(0, 3).map(Number);
-  found.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; });
-  return path.join(found[0], "scripts");
-}
 
 describe("env, stdin and shell form", () => {
   test("stdin JSON, CLAUDE_PROJECT_DIR, CLAUDE_PLUGIN_ROOT and settings env reach the hook", async () => {
@@ -85,16 +70,22 @@ describe("env, stdin and shell form", () => {
 });
 
 describe("exec form (R11)", () => {
-  winTest("RF1 exec form: semgrep's real extension-less CRLF scripts/hook under a space root", async () => {
-    const src = semgrepScripts();
+  // RF1 used to copy semgrep's real install out of the plugin cache and threw when semgrep was not
+  // installed. Semgrep was uninstalled (2026-10), so it now builds the same shape from fixtures:
+  // an extension-less CRLF scripts/hook beside a scripts/hook.exe (docs/v1-capabilities.md row 19:
+  // CreateProcess runs the .exe), under a space root, reached through ${CLAUDE_PLUGIN_ROOT}.
+  // The script would print from-posix-script and exit 7, so a 0 with the hostname proves the .exe ran.
+  winTest("RF1 exec form: semgrep-shaped extension-less CRLF scripts/hook + hook.exe under a space root", async () => {
     const root = mkRoot();
     const dst = path.join(root, "scripts");
     fs.mkdirSync(dst);
-    fs.copyFileSync(path.join(src, "hook"), path.join(dst, "hook"));
-    if (fs.existsSync(path.join(src, "hook.exe"))) fs.copyFileSync(path.join(src, "hook.exe"), path.join(dst, "hook.exe"));
-    const crlf = fs.readFileSync(path.join(dst, "hook"), "latin1").includes("\r\n");
-    const r = await runHook({ event: "SessionStart", command: "${CLAUDE_PLUGIN_ROOT}/scripts/hook", args: ["claude", "SessionStatus"], pluginRoot: root, timeout: 60 }, { hook_event_name: "SessionStart", source: "startup" }, { cwd: os.tmpdir(), projectDir: os.tmpdir() });
-    expect({ spawnError: r.spawnError, status: r.status, stderr: r.stderr.slice(0, 200), crlf }).toEqual({ spawnError: undefined, status: 0, stderr: r.stderr.slice(0, 200), crlf });
+    fs.writeFileSync(path.join(dst, "hook"), fs.readFileSync(path.join(FIX, "exit7.sh"), "latin1").replace(/\r?\n/g, "\r\n"), "latin1");
+    fs.copyFileSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "hostname.exe"), path.join(dst, "hook.exe"));
+    const r = await runHook({ event: "SessionStart", command: "${CLAUDE_PLUGIN_ROOT}/scripts/hook", args: [], pluginRoot: root, timeout: 60 }, { hook_event_name: "SessionStart", source: "startup" }, { cwd: os.tmpdir(), projectDir: os.tmpdir() });
+    expect(r.spawnError).toBeUndefined();
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().toLowerCase()).toBe(os.hostname().toLowerCase());
+    expect(r.stdout).not.toContain("from-posix-script");
   });
   winTest("a .exe sibling wins over the extension-less script and is spawned directly", async () => {
     const root = mkRoot();
@@ -265,6 +256,29 @@ describe("timeout, parallel, detached", () => {
   test("a default timeout of 30s applies to UserPromptSubmit, 600s otherwise (no premature kill)", async () => {
     const r = await runHook({ event: "UserPromptSubmit", command: "echo hi" }, input, { cwd: os.tmpdir() });
     expect(r.timedOut).toBe(false);
+  });
+});
+
+// Windows env names are case-insensitive, and the caller's spelling decides the key: PowerShell
+// hands bun `Path`, Git Bash `PATH`. A plain spread kept BOTH keys, so a hook's PATH override lost
+// the lookup to the caller's `Path` whenever the suite ran from PowerShell (R25 and PATHEXT failed
+// there and passed from Git Bash). These build the PowerShell shape explicitly, so they hold from
+// any caller.
+describe("env merge is case-insensitive on Windows", () => {
+  test("an override replaces the caller's differently-cased key, keeping one", () => {
+    const m = mergeEnv({ Path: "caller", Other: "x" }, { PATH: "mine" }, true);
+    expect(Object.keys(m).filter((k) => k.toLowerCase() === "path")).toEqual(["PATH"]);
+    expect(m.PATH).toBe("mine");
+    expect(m.Other).toBe("x");
+  });
+  test("POSIX keeps case-distinct keys apart", () => {
+    expect(mergeEnv({ Path: "a" }, { PATH: "b" }, false)).toEqual({ Path: "a", PATH: "b" });
+  });
+  winTest("a bare name resolves on the hook's PATH when the caller's key is spelled Path", () => {
+    const dir = mkRoot("bin dir");
+    fs.copyFileSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "hostname.exe"), path.join(dir, "bareexe.exe"));
+    const env = mergeEnv({ Path: "C:\\nowhere", PATHEXT: ".EXE" }, { PATH: dir }, true);
+    expect(plan({ command: "bareexe", args: [] }, { cwd: os.tmpdir(), env }).file).toBe(path.join(dir, "bareexe.exe"));
   });
 });
 

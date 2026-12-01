@@ -8,7 +8,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 AUTO_IDS='["stack","traps","stack-checks","oracle","parking-lot","beads-metrics"]'
-CHECK_IDS='beads beads-metrics ci handoff parking-lot public-sweep secret-scan stack-checks traps untracked-docs'
+CHECK_IDS='beads beads-metrics ci gitleaks-rules handoff parking-lot public-sweep secret-scan stack-checks traps untracked-docs'
 TOOL_IDS='beads beads-metrics public-sweep secret-scan'   # the steps that need bd, gh or gitleaks
 KEY_LINE='all = { level = "warn", priority = -1 }'        # a line of the include's clippy table
 
@@ -71,6 +71,7 @@ full_fixture() {
   commit_all "$r" 'house beads, ci'
   S auto "$r" >/dev/null
   S fix secret-scan "$r" >/dev/null
+  S fix gitleaks-rules "$r" >/dev/null
   S fix handoff "$r" >/dev/null
   SC commit_all "$r" 'chore: ritual setup'   # the pre-commit hook now runs gitleaks
   S handoff-commit "$r" >/dev/null
@@ -287,7 +288,7 @@ for id in $CHECK_IDS; do S check "$id" "$full" >> "$chk"; done
 # the fixture's premise: everything set up. public-sweep and untracked-docs are absent when nothing
 # is due (a private repo; nothing untracked under docs/): present there would mean pending work.
 prem="$(jq -rs 'map("\(.id)=\(.status)") | join(" ")' "$chk" | tr -d '\r')"
-[ "$prem" = 'beads=present beads-metrics=present ci=present handoff=present parking-lot=present public-sweep=absent secret-scan=present stack-checks=present traps=present untracked-docs=absent' ] \
+[ "$prem" = 'beads=present beads-metrics=present ci=present gitleaks-rules=present handoff=present parking-lot=present public-sweep=absent secret-scan=present stack-checks=present traps=present untracked-docs=absent' ] \
   && ok "full_fixture_premise_every_check_set_up" || bad "full premise: $prem"
 S preflight "$full" >/dev/null; pfrc=$?
 to_record "$ofu" "$chk" "$pfrc" > "$TMPROOT/full results.json"

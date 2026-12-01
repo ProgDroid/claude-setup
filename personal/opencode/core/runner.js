@@ -249,11 +249,23 @@ export async function killTree(child, spawnMs, exitAt = () => null, onKill) {
   if (victims.size) await capture(WIN_TOOLS.taskkill(), ["/F", ...[...victims].flatMap((p) => ["/PID", String(p)])]);
 }
 
+// Overlay `over` on `base`. Windows env names are case-insensitive and the launching shell picks the
+// spelling (PowerShell `Path`, Git Bash `PATH`), so a plain spread kept both keys: the lookups here
+// took the caller's, and the child got two. On Windows an override drops every differently-cased
+// twin first, so one key survives with the override's value and spelling.
+export function mergeEnv(base, over, win = WIN) {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over ?? {})) {
+    if (win) for (const b of Object.keys(out)) if (b !== k && b.toLowerCase() === k.toLowerCase()) delete out[b];
+    out[k] = v;
+  }
+  return out;
+}
+
 export function runHook(entry, input, opts = {}) {
   const started = Date.now();
   const cwd = opts.cwd ?? process.cwd();
-  const env = { ...process.env, ...(opts.env ?? {}), CLAUDE_PROJECT_DIR: opts.projectDir ?? cwd };
-  if (entry.pluginRoot) env.CLAUDE_PLUGIN_ROOT = entry.pluginRoot;
+  const env = mergeEnv(process.env, { ...(opts.env ?? {}), CLAUDE_PROJECT_DIR: opts.projectDir ?? cwd, ...(entry.pluginRoot ? { CLAUDE_PLUGIN_ROOT: entry.pluginRoot } : {}) });
   const detached = !!(entry.async || entry.asyncRewake);
   const timeoutS = timeoutFor(entry);
   const base = { status: null, stdout: "", stderr: "", timedOut: false };

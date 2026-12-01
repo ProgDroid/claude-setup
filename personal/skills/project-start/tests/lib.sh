@@ -90,10 +90,27 @@ STUB
 printf '%s\n' "$*" >> "${E2E_LOGS:?}/gh"
 echo PRIVATE
 STUB
-  # flags any staged AWS-style key, as the real gitleaks rule does
+  # flags any staged AWS-style key, as the real gitleaks rule does. `stdin --config <f>` (the
+  # gitleaks-rules proof) acts as 8.30.1 measured: with `useDefault = true` the defaults catch the
+  # api03 and admin01 shapes, only the anthropic-any-key rule catches any sk-ant shape (usr01
+  # included), and a config holding STUB-BROKEN fails to load (exit 1, no "leaks found:" line).
   cat > "$STUBS/gitleaks" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${E2E_LOGS:?}/gitleaks"
+if [ "${1:-}" = stdin ]; then
+  cfg=""; while [ $# -gt 0 ]; do [ "$1" = --config ] && cfg="${2:-}"; shift; done
+  in="$(cat)"; ids=""; def=1; any=0
+  if [ -n "$cfg" ]; then
+    grep -q STUB-BROKEN "$cfg" && { echo "FTL unable to load gitleaks config" >&2; exit 1; }
+    grep -q 'useDefault = true' "$cfg" || def=0
+    grep -q 'id = "anthropic-any-key"' "$cfg" && any=1
+  fi
+  case "$in" in *sk-ant-api03-*) [ "$def" = 1 ] && ids="$ids anthropic-api-key" ;; esac
+  case "$in" in *sk-ant-admin01-*) [ "$def" = 1 ] && ids="$ids anthropic-admin-api-key" ;; esac
+  case "$in" in *sk-ant-*) [ "$any" = 1 ] && ids="$ids anthropic-any-key" ;; esac
+  [ -z "$ids" ] && { echo "INF no leaks found" >&2; exit 0; }
+  for i in $ids; do echo "RuleID:      $i"; done; echo "WRN leaks found: 1" >&2; exit 1
+fi
 if git diff --cached | grep -qE 'AKIA[A-Z2-7]{16}'; then echo "WRN leaks found: 1" >&2; exit 1; fi
 echo "INF no leaks found" >&2; exit 0
 STUB
