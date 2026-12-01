@@ -205,7 +205,9 @@ class Block extends Error {}
 export async function createV1(ctx = {}, deps = {}) {
   const env = deps.env ?? process.env;
   // Studio (dotfiles' `studio` launcher: a local model on an 8,000-token first-turn budget, its own
-  // process) gets no ~/.claude/rules files and no SessionStart hook output (sb e781/6271).
+  // process) gets no ~/.claude/rules files and no SessionStart hook output (sb e781/6271), and no
+  // superpowers adapter: its bootstrap block (991 tokens) only tells the model to load skills
+  // through a `skill` tool, which studio's agent does not grant (sb f61a, measured 8,545 with it).
   // Permissions, PreToolUse guards and UserPromptSubmit still apply.
   const studio = env.OPENCODE_STUDIO === "1";
   const home = deps.home ?? os.homedir();
@@ -279,10 +281,12 @@ export async function createV1(ctx = {}, deps = {}) {
 
   // ---- superpowers composition ----
   let sp = { hooks: null };
-  try {
-    sp = await (deps.loadSuperpowers ?? loadSuperpowers)({ plugins: inv.plugins, ctx });
-  } catch (e) {
-    sp = { hooks: null, problem: "superpowers OC adapter unavailable (see cc-parity.log)", detail: String(e?.message ?? e) };
+  if (!studio) {
+    try {
+      sp = await (deps.loadSuperpowers ?? loadSuperpowers)({ plugins: inv.plugins, ctx });
+    } catch (e) {
+      sp = { hooks: null, problem: "superpowers OC adapter unavailable (see cc-parity.log)", detail: String(e?.message ?? e) };
+    }
   }
   if (sp?.problem) {
     inv.problems.push(sp.problem);
