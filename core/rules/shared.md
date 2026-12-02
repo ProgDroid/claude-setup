@@ -44,6 +44,7 @@ Distinguish PRESENT / ABSENT / UNKNOWN, and never collapse the last two. Before 
 - **verify-against-the-artifact**: two readings of one source prove only that it agrees with itself. Measure the running artifact, check its mtime, and treat a task notification as a report, not evidence.
 - **the-filter-presupposed-the-answer**: when the question is what exists, enumerate; never select by name. Give the hypothesis you doubt an option only it would produce.
 - **resolved-without-a-measurement**: a note that closes a check names what measured it. Before planning to grep for a fact, confirm it was recorded.
+- **the-measurement-went-stale**: "measured <date>" about a system you do not control is dated evidence. Re-probe before building on it; keep the probe beside the claim.
 - **a-config-can-be-accepted-and-inert**: for a change justified by a saving, name the observation that proves it engaged. Look thresholds up; never reason them out.
 - **the-probe-lived-inside-the-corpus-it-probed**: keep a self-check outside the file it checks, stop at the first end marker, and report UNKNOWN when the target is missing.
 - **unexpectedly-full**: a guessed filter can return 200 with plausible data because it was ignored. Check the entity, the window and the count; decode the body (`curl --compressed`) before grepping it.
