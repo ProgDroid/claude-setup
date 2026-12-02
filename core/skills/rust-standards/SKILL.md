@@ -86,6 +86,13 @@ std_instead_of_core = "allow"
   from `rust-analyzer-lsp` instead; clippy's lints surface only when clippy runs.
 - **CI:** runs `cargo clippy --all-targets -- -D warnings`, which promotes the
   warn-level lints to hard errors. `allow`ed lints stay quiet.
+- **Pin the toolchain whenever CI denies warnings.** Each Rust release ships new clippy lints, so
+  `-D warnings` on an unpinned `stable` turns CI red on a release day with no code change
+  (1.99 → 1.100 alone added `map_unwrap_or` → `map_or_default`). Pin it in `rust-toolchain.toml`
+  (`channel = "1.x.y"`, `components = ["clippy", "rustfmt"]`), and name the same version in CI's
+  toolchain step and in the Dockerfile's `FROM rust:` builder. Bump all three together, then clear
+  what the new clippy reports. Before trusting a local clippy run, `rustup show active-toolchain`
+  should match CI's.
 - **Starting a Rust project:** ensure `Cargo.toml` has the block above (pedantic + nursery). It is
   the single source of truth read by CI and manual runs, so add it rather than passing clippy
   flags on the command line. Remediate with `cargo clippy --fix --allow-dirty --all-targets`;
