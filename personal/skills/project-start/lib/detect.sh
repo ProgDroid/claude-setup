@@ -696,6 +696,12 @@ stack_json() {
         # every manifest the scan tried to parse: a failure is reported, never invisible
         if [ -f "$p" ] && [ -z "$_DET_PKG_PARSED" ]; then printf 'unparsed\t%s\n' "$p"; fi
       done < <(_det_dirs))" || die "cannot scan: $repo"
+  # No manifest anywhere, but git tracks .py files: a python stack at the root (a scripts-and-unittest
+  # repo with no pyproject). Only when nothing else was found, so a helper script beside a manifest
+  # never adds a stack; tracked files only, so a stray untracked script or venv does not count.
+  if [[ "$lines" != *$'stack\t'* ]] && [ -n "$(git -C "$repo" ls-files -- '*.py' 2>/dev/null | head -n 1)" ]; then
+    lines="${lines:+$lines$'\n'}stack	.	python"$'\n'"include	core:python-standards"
+  fi
   [ "$status" = present ] && lines="$lines"$'\n'"include	core:testing-standards"
   printf '%s\n' "$lines" | jq -Rnc '
     [inputs | select(length > 0) | split("\t")] as $r

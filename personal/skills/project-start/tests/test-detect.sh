@@ -23,6 +23,19 @@ r="$(mkrepo)"; mk "$r/requirements.txt"; mk "$r/tests/test_x.py" 'def test_a(): 
 o="$(orc "$r")"
 eq "python_tests_dir_without_pyproject" "$o" '{"status":"present","test":[{"cmd":"pytest","dir":".","source":"tests/"}],"lint":[]}'
 eq "python_stack_from_requirements" "$(jq -c .stacks <<<"$(stk "$r")")" '[{"lang":"python","dir":"."}]'
+# --- manifest-less Python (sb 20261203-e544, portfolio-consolidation): tracked .py files and no
+# manifest anywhere is a python stack at ".", so core:python-standards loads.
+r="$(mkrepo)"; mk "$r/test_a.py" 'import unittest'; mk "$r/lab/model.py" 'x = 1'
+git -C "$r" add test_a.py lab/model.py; git -C "$r" commit -q -m py
+out="$(stk "$r")"
+eq "python_stack_from_tracked_py_without_manifest" "$(jq -c .stacks <<<"$out")" '[{"lang":"python","dir":"."}]'
+eq "python_without_manifest_includes_python_standards" "$(jq -c '.includes | index("core:python-standards") != null' <<<"$out")" true
+r="$(mkrepo)"; mk "$r/scratch.py" 'x = 1'
+eq "untracked_py_alone_is_no_stack" "$(jq -c .stacks <<<"$(stk "$r")")" '[]'
+r="$(mkrepo)"; mk "$r/Cargo.toml" '[package]'; mk "$r/scripts/gen.py" 'x = 1'
+git -C "$r" add Cargo.toml scripts/gen.py; git -C "$r" commit -q -m mixed
+eq "tracked_py_beside_a_manifest_adds_no_python_stack" "$(jq -c .stacks <<<"$(stk "$r")")" '[{"lang":"rust","dir":"."}]'
+
 r="$(mkrepo)"; mk "$r/tests/notes.txt"
 eq "tests_dir_without_py_files_is_not_a_suite" "$(jq -r .status <<<"$(orc "$r")")" absent
 
