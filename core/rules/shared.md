@@ -32,7 +32,7 @@ Distinguish PRESENT / ABSENT / UNKNOWN, and never collapse the last two. Before 
 - **pattern-cannot-match-the-shape**: check the pattern fits the data's shape (a YAML list is not a scalar). `xargs` splits on whitespace: use `-d '\n'`.
 - **the-probe-measured-the-wrong-layer**: name the layer the fix lives in and confirm the probe executes it. Tell: a second signal contradicts the headline.
 - **the-audit-read-a-truncated-view**: before trusting an eyeballed number, grep the display path for slicing.
-- **the-log-window-is-not-completion**: a log tail is bytes, not job state. Completion needs the scheduler's state and a terminal marker.
+- **the-log-window-is-not-completion**: a log tail is bytes, not job state. Completion needs the scheduler's state and a terminal marker. A wait loop also exits on an empty or error answer; find a run by id or full SHA.
 - **two-true-probes-one-false-implicature**: two true claims can jointly imply a false one; a residual is unexplained until its parts sum. `grep -c` counts lines.
 - **the-rule-exempts-its-own-origin**: check the case that produced a rule first. A stated guarantee is intent until mutating the source makes its test fail.
 - **a-detector's-hits-are-a-FLOOR**: hits found by evidence bound X from below. Tell: "at most" beside a grep count.

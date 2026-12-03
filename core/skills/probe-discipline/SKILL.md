@@ -78,8 +78,8 @@ does not exist, and a real thing reported as absent is silently dropped and neve
 
 ### the-log-window-is-not-completion
 **Tell:** a log tail, `docker logs`, `journalctl` window or CI console fetch is being read as job state.
-**Case:** `modal app logs` exited 0 after printing 58 lines, all of them skip messages, while the app still held one running task. A job that is running, one that finished and one killed mid-write can produce byte-identical tails.
-**Countermeasure:** completion needs two signals: the scheduler's state (`docker inspect`, `gh run view --json status`) AND a terminal marker the program writes last. A harness that kills the local client does not kill the remote job, so detach, then poll.
+**Case:** `modal app logs` exited 0 after printing 58 lines, all of them skip messages, while the app still held one running task. A job that is running, one that finished and one killed mid-write can produce byte-identical tails. The wait itself lies too: three times (2026-10-22, 2026-11-09, 2026-12-03) a CI wait loop exited only on `completed*`, so an empty or error answer read as "not yet" forever. Once `gh run view` without `-R` asked the wrong repo and got 404 on every poll; twice `gh run list --commit <7-char sha>` returned no run while the run existed (verified 2026-12-03: 0 runs by short SHA, found by full `headSha`).
+**Countermeasure:** completion needs two signals: the scheduler's state (`docker inspect`, `gh run view --json status`) AND a terminal marker the program writes last. A harness that kills the local client does not kill the remote job, so detach, then poll. A wait loop has three exits, not one: done, still running, and anything else (empty, error, an unknown state), which stops the loop and prints what it got. Find the run by id or by the full SHA matched against `headSha`, never `--commit <short sha>`, and pass `-R owner/repo` outside the clone.
 
 ### two-true-probes-one-false-implicature
 **Tell:** two verified claims sit side by side and invite a joint conclusion nobody checked.
