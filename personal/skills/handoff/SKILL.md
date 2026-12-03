@@ -24,6 +24,10 @@ without handing off. Everywhere else they are silent.
    rebuild `NEXT.md` from `git log <anchor>..HEAD` and hand off before starting new work.
 3. **Session end.** Update `NEXT.md` and commit it **on its own**, with a subject starting
    `handoff:`. Do the edit and the commit **in the same turn** (see "Cloud sessions" below).
+   In a Beads repo, first commit a dirty `.beads/issues.jsonl` on its own
+   (`chore(beads): ...`): a `bd` write after the session's last commit is otherwise
+   stranded, since the `handoff:` commit holds `NEXT.md` alone (2026-12-01, switchboard:
+   a 2fk note sat uncommitted for two days).
 4. **A squash merge to the default branch also starts with `handoff:`**, so the anchor survives the
    squash. This is the one `handoff:` commit allowed to hold more than `NEXT.md`.
 
