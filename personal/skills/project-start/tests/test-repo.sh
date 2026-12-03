@@ -134,6 +134,28 @@ got="$(jq -c '[.items[]|.text+"@"+.source]' <<<"$out")"
 want='["flaky timer test@acceptance/x-result.md:3","Wire the parser@docs/superpowers/plans/p.md:4","retry on 429@docs/superpowers/records/r.md:4","dark mode@docs/superpowers/records/r.md:6"]'
 [ "$got" = "$want" ] && ok "candidates_skip_plan_steps_read_deferred_backlog_still_open" || bad "candidates_sources: $got"
 
+# Work Beads already tracks (sb 20261203-2109, cotrip on 2026-12-03: 20 of 50 items named a bead id,
+# and a closeout's open list sat under a "Seeded into beads" note). An item naming an existing bead
+# id is dropped, and so is a section whose heading or note says it was seeded into beads, wherever
+# the note stands in it. A "not beaded" note and an id Beads does not hold are kept.
+r="$(mkrepo)"; mkdir -p "$r/docs" "$r/src" "$r/.beads"
+printf '%s\n' '{"_type":"issue","id":"proj-a1b","title":"x"}' 'not json' '{"_type":"issue","id":"proj-k0.1","title":"y"}' > "$r/.beads/issues.jsonl"
+printf '%s\n' '## Open work' '- **Filed:** `proj-a1b`: thing one' '- slice two (`proj-k0.1`);' '- `proj-zzz`: an id Beads does not hold' '- untracked gap' \
+  '## Backlog' '> **Seeded into beads 2026-10-01.** Everything below lives in bd.' '- seeded one' '- seeded two' \
+  '## Still open' '- trailing seeded one' 'All of the above were seeded into beads.' \
+  '## Deferred' 'These are not beaded.' '- kept deferred minor' > "$r/docs/r.md"
+printf '// TODO(proj-a1b): later\n// TODO: keep this one\n' > "$r/src/a.c"
+git -C "$r" add -A; git -C "$r" commit -q -m c
+out="$(cand "$r")"
+got="$(jq -c '[.items[].text]' <<<"$out")"
+want='["`proj-zzz`: an id Beads does not hold","untracked gap","kept deferred minor","keep this one"]'
+[ "$got" = "$want" ] && ok "candidates_drop_bead_ids_and_seeded_sections" || bad "candidates_beads: $got"
+[ "$(jq -c .dropped <<<"$out")" = '{"bead_id":3,"seeded":3}' ] && ok "candidates_report_what_they_dropped" || bad "candidates_dropped: $(jq -c .dropped <<<"$out")"
+rm -rf "$r/.beads"; git -C "$r" add -A; git -C "$r" commit -q -m nobeads
+out="$(cand "$r")"
+jq -e '[.items[].text] | index("untracked gap") and (map(select(test("proj-a1b"))) | length) == 2' <<<"$out" >/dev/null \
+  && ok "control_without_beads_no_id_is_dropped" || bad "candidates_nobeads: $out"
+
 # gh timeout. Good = the 10 s timeout plus overhead; bad = the stub's 120 s. The 35 s bound sits
 # near their geometric mean, so neither a loaded machine nor a lost timeout lands on the wrong side.
 r="$(mkrepo)"; mkdir -p "$TMPROOT/stub-slow"

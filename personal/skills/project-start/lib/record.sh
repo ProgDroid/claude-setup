@@ -43,15 +43,19 @@ record_write() {
 }
 
 # due <repo> -> {"offer":[ids],"skip":[{id,reason}]}
-# Skipped only when recorded result is "declined" AND recorded version == current version. A step
-# marked "per_run": true in steps.json is never skipped: its question is about this run's content
-# (what to commit now), so an earlier "no" does not answer it.
+# Skipped only when the recorded version == the current version AND the recorded result is
+# "declined", or, for an ask, "done" or "already" (it was settled; re-asking it is noise). Automatic
+# and check steps always run. A step marked "per_run": true in steps.json is never skipped: its
+# question is about this run's content (what to commit now), so an earlier answer does not settle it.
 record_due() {
   local cur; cur="$(record_read "$1")"
   printf '%s' "$cur" | jq -c --slurpfile reg "$(steps_json)" '
     (.steps // {}) as $s
     | ($reg[0].steps) as $st
-    | ($st | map(select((.per_run != true) and ($s[.id].result // "") == "declined" and ($s[.id].version // null) == .version))) as $skip
+    | ($st | map(($s[.id].result // "") as $r
+        | select((.per_run != true) and ($s[.id].version // null) == .version
+                 and ($r == "declined" or (.kind == "ask" and ($r == "done" or $r == "already"))))
+        | . + {result: $r})) as $skip
     | {offer: ($st | map(select(. as $x | $skip | map(.id) | index($x.id) | not) | .id)),
-       skip: ($skip | map({id, reason: ("declined at version " + (.version|tostring))}))}'
+       skip: ($skip | map({id, reason: (.result + " at version " + (.version|tostring))}))}'
 }

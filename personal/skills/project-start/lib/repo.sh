@@ -47,15 +47,21 @@ candidates() {
           if (t ~ /^\*\*Step[ \t0-9]/) next
           if (t != "") printf "%s\t%d\t%s\n", ENVIRON["F"], NR, t }' "$repo/$f"
     done < <(git -C "$repo" ls-files -z -- ':(glob)docs/**/plans/*.md')
+    # A section is held until its end, because a "seeded into beads" note may follow its list: such
+    # a section's items carry a 4th field, `seeded`, and are dropped (and counted) below.
     while IFS= read -r -d '' f; do
-      F="$f" awk '{ sub(/\r$/, "") }
+      F="$f" awk 'function flush(  i) { for (i = 1; i <= n; i++) printf "%s\t%s\n", buf[i], (seeded ? "seeded" : ""); n = 0 }
+        { sub(/\r$/, "") }
         /^[ \t]*(```|~~~)/ { fence = !fence; next }
         fence { next }
-        /^#+[ \t]/ { h = tolower($0); open = (h ~ /^##+[ \t]+(open|still[ \t]+open|deferred|backlog)([ \t:]|$)/); next }
+        /^#+[ \t]/ { flush(); h = tolower($0); open = (h ~ /^##+[ \t]+(open|still[ \t]+open|deferred|backlog)([ \t:]|$)/); seeded = 0 }
+        open && tolower($0) ~ /seeded[ \t]+(in|into|to)[ \t]+(beads|bd)([^a-z]|$)/ { seeded = 1 }
+        /^#+[ \t]/ { next }
         open && match($0, /^[ \t]*([-*+]|[0-9]+\.)[ \t]+/) { t = substr($0, RLENGTH + 1);
           sub(/^\[ \][ \t]*/, "", t)
           if (t ~ /^\[[xX]\]/) next
-          sub(/[ \t]+$/, "", t); if (t != "") printf "%s\t%d\t%s\n", ENVIRON["F"], NR, t }' "$repo/$f"
+          sub(/[ \t]+$/, "", t); if (t != "") buf[++n] = sprintf("%s\t%d\t%s", ENVIRON["F"], NR, t) }
+        END { flush() }' "$repo/$f"
     done < <(git -C "$repo" ls-files -z -- ':(glob)docs/**/*.md' ':(glob)**/*-result.md')
     while IFS= read -r -d '' f; do
       F="$f" awk '{ sub(/\r$/, "") }
@@ -79,8 +85,23 @@ candidates() {
       ':(exclude,glob)**/*.lock.json' ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/pnpm-lock.yaml' \
       ':(exclude,glob)**/yarn.lock' ':(exclude,glob)**/Cargo.lock' ':(exclude,glob)**/*.map' 2>/dev/null)
   } | LC_ALL=C sort -t $'\t' -k1,1 -k2,2n -s \
-    | jq -Rn '[inputs | split("\t") | {text: .[2], source: (.[0] + ":" + .[1])} | select((.text | length) <= 200)]
+    | jq -Rn --arg ids "$(_bead_ids "$repo")" '
+        ($ids | split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries) as $known
+        | [inputs | split("\t") | {text: .[2], source: (.[0] + ":" + .[1]), seeded: (.[3] == "seeded")}
+           | select((.text | length) <= 200)
+           | .bead = ([.text | scan("[A-Za-z0-9_][A-Za-z0-9_.-]*[A-Za-z0-9_]")] | any(.[]; $known[.] == true))] as $all
+        | {seeded: ([$all[] | select(.seeded)] | length), bead_id: ([$all[] | select(.bead and (.seeded | not))] | length)} as $d
+        | [$all[] | select((.seeded or .bead) | not) | {text, source}]
         | reduce .[] as $i ({seen: {}, out: []};
             if .seen[$i.text] then . else .seen[$i.text] = true | .out += [$i] end)
-        | {items: (.out[:50])}' -c
+        | {items: (.out[:50])}
+          + (if $d.seeded + $d.bead_id > 0 then {dropped: {bead_id: $d.bead_id, seeded: $d.seeded}} else {} end)' -c
+}
+
+# _bead_ids <repo>: the ids in the work tree's .beads/issues.jsonl, one per line (any status: a
+# closed bead is tracked work too). A line that is not JSON is skipped; no file prints nothing.
+_bead_ids() {
+  local f="$1/.beads/issues.jsonl"
+  [ -f "$f" ] || return 0
+  jq -Rr 'fromjson? | .id? // empty | strings' "$f" | tr -d '\r'
 }

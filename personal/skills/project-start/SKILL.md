@@ -62,8 +62,11 @@ bash "$R" due "$REPO"
 untracked. The ritual runs on a dirty tree; only Beads needs it clean, and it handles that itself.
 
 `due` answers `{"offer": [ids], "skip": [{id, reason}]}`. **Offer only the asks it lists.** A step
-in `skip` was declined at its current version; do not ask it again, and leave it out of this run's
-results so its old record entry is kept. The automatic steps always run.
+in `skip` was declined at its current version, or is an ask already settled there (`done` or
+`already`); do not ask it again, and leave it out of this run's results so its old record entry is
+kept. The automatic steps always run, and so do the step-5 checks. A skipped ask whose check now
+reports `absent` was set up once and has since gone (a removed hook, a deleted workflow): offer it
+again, and record the new answer.
 
 ### 2. The one up-front ask: Beads
 
@@ -217,7 +220,10 @@ Ask only what `due` offered and what is not already in place.
   and let the user pick which become issues. **Look at where the candidates come from first.**
   `candidates` lists unchecked plan boxes (minus `**Step N: ...**` step lines), TODO/FIXME
   comments, and list items under Open, Still open, Deferred or Backlog headings in `docs/**/*.md`
-  and `**/*-result.md`. In a repo whose plans never tick their boxes those boxes are still
+  and `**/*-result.md`. It leaves out what Beads already tracks: an item naming a bead id in
+  `.beads/issues.jsonl`, and every item of a section whose heading or note says it was seeded into
+  beads. `dropped` counts both, and appears only when something was left out; say how many.
+  In a repo whose plans never tick their boxes those boxes are still
   finished milestones: in swarm-music on 2026-10-21, all 50 came from the shipped M1 plan.
   When that is the case, say so. Then offer the open work the records and the parent plan name, or
   a read-only sweep of the docs and memory. Have that sweep mark each item OPEN, DONE or UNKNOWN
@@ -379,7 +385,8 @@ repo, on a machine with every tool, leaves it empty.
 | - | `record` (this write) | `done` |
 
 `unknown` and `interrupted` stay open. `declined`, `none`, `na`, `failed`, `done` and `already`
-never do: a declined step is offered again only when that step's own version changes. The per-run
+never do: a declined step, or an ask recorded `done` or `already`, is offered again only when that
+step's own version changes (or, for a settled ask, when its check reports `absent`). The per-run
 asks (`commit` and `untracked-docs`, marked `per_run` in `steps.json`) are the exception: their
 question is about this run's files, so `due` offers them on every run.
 

@@ -106,12 +106,30 @@ d="$(R due "$r4")"
   && printf '%s' "$d" | jq -e '.offer|index("baseline")|not' >/dev/null \
   && ok "due_skips_declined_same_version" || bad "skip: $d"
 printf '%s' "$d" | jq -e '.offer|index("ci")' >/dev/null && ok "due_offers_unknown" || bad "unknown not offered: $d"
-printf '%s' "$d" | jq -e '.offer|index("traps")' >/dev/null && ok "a done step is still offered (only declined is skipped)" || bad "done step not offered"
+printf '%s' "$d" | jq -e '.offer|index("traps")' >/dev/null && ok "a done auto step is still offered (automatic steps always run)" || bad "done step not offered"
 [ "$(printf '%s' "$d" | jq '.offer|length')" = 19 ] && ok "offer + skip partition the steps (19 + 1)" || bad "offer count: $d"
 jq '(.steps[]|select(.id=="baseline")|.version)=2 | .ritual_version=2' "$(RITUAL_STEPS_JSON= bash -c '. "$0"; steps_json' "$SKILL_DIR/lib/common.sh")" > "$TMPROOT/v2.json"
 d="$(RITUAL_STEPS_JSON="$TMPROOT/v2.json" R due "$r4")"
 printf '%s' "$d" | jq -e '.offer|index("baseline")' >/dev/null && [ "$(printf '%s' "$d" | jq '.skip|length')" = 0 ] \
   && ok "due_reoffers_declined_new_version" || bad "new version: $d"
+
+echo "== closed asks (sb 20261203-2109) =="
+# cotrip, 2026-12-03: every step closed, yet a one-step re-run re-asked workspace, beads-seed and
+# baseline. An ask recorded done or already at its current version is skipped; other results, the
+# automatic steps and the per-run asks are still offered.
+r7="$(mkrepo closed)"
+R record-write "$r7" "$(results '{"steps":{"workspace":{"result":"done"},"secret-scan":{"result":"already"},"baseline":{"result":"done"},"beads-seed":{"result":"none"},"ci":{"result":"na"},"commit":{"result":"done"},"traps":{"result":"done"}}}')" >/dev/null
+d="$(R due "$r7")"
+[ "$(printf '%s' "$d" | jq -c '[.skip[].id] | sort')" = '["baseline","secret-scan","workspace"]' ] \
+  && ok "due_skips_asks_done_or_already_at_this_version" || bad "closed skip: $d"
+printf '%s' "$d" | jq -e '[.skip[] | select(.id == "secret-scan") | .reason] == ["already at version 1"]' >/dev/null \
+  && ok "due_skip_reason_names_the_result_and_version" || bad "closed reason: $d"
+printf '%s' "$d" | jq -e '(.offer | index("beads-seed")) and (.offer | index("ci")) and (.offer | index("commit")) and (.offer | index("traps"))' >/dev/null \
+  && ok "control_none_na_per_run_and_auto_steps_are_still_offered" || bad "closed offer: $d"
+jq '(.steps[]|select(.id=="workspace")|.version)=2 | .ritual_version=2' "$(RITUAL_STEPS_JSON= bash -c '. "$0"; steps_json' "$SKILL_DIR/lib/common.sh")" > "$TMPROOT/v2w.json"
+d="$(RITUAL_STEPS_JSON="$TMPROOT/v2w.json" R due "$r7")"
+printf '%s' "$d" | jq -e '(.offer | index("workspace")) and ([.skip[].id] | index("workspace") | not)' >/dev/null \
+  && ok "due_reoffers_a_done_ask_at_a_new_version" || bad "closed new version: $d"
 
 echo "== per-run asks (I3) =="
 [ "$(jq -c '[.steps[] | select(.per_run == true) | .id]' "$SKILL_DIR/steps.json" | tr -d '\r')" = '["untracked-docs","commit"]' ] \
