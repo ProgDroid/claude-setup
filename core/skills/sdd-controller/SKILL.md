@@ -201,6 +201,10 @@ repeatedly audited the controller too.
   Run `git log --oneline <base>..HEAD` before packaging. The same session, an implementer reported
   deleting a stray file it had left in the main checkout; `git status` there showed it was still
   present. Check the main checkout after every task (2026-11-26).
+- **Before the merge, run `git ls-files -ci --exclude-standard`.** It lists tracked files that the
+  ignore rules cover, which only a force-add can produce. An implementer force-added its report
+  from the gitignored SDD workspace into a feature commit; the task review and the whole-branch
+  review both passed it, and it surfaced only in the merge's file list (2026-12-04).
 - **Run the suite yourself once, at the end.** Reviewers are told not to re-run it, so every number
   in the chain comes from the implementer it measures. One controller gate closes the chain.
 - **An implementer's gate counts as yours only when three facts line up.** Every changed file's
