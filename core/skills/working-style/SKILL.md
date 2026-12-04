@@ -165,6 +165,18 @@ user overrode it ("should be in this spec, don't make it a deferred followup"). 
 they asked for the small deferred code items to be done then too. Splitting work out for reviewability is fine,
 but propose it as an option rather than a decision.
 
+## Goals before solutions when exploring a need
+
+When the user is exploring a need rather than asking for a build, write down the goals and get them
+confirmed before proposing solutions. Constraints, and what's wrong with existing options, are inputs
+to the goals, not the goals themselves. A solution offered before the goals are settled gets judged
+against goals nobody has agreed on.
+
+Observed 2026-12-04 (a "which app should I use for X" conversation): three solution shapes were
+offered, each fitted to the latest constraint, before any goal was stated. The user had to ask "have
+we refined what the goals actually are?" Once four goals were written down and confirmed, the right
+shape and the right repo followed in two turns.
+
 ## Decompose the contested thing before choosing
 
 When a decision presents as a forced choice, check whether the thing being contested is actually one
