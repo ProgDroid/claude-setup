@@ -120,6 +120,12 @@ already written down still caused a park when it lived in a memory instead of th
   names, and lint over the whole tree. The controller runs the full suite itself, in the
   background, with a terminal `REAL_EXIT=$?` line it reads back. (2026-11-22: an 11-minute suite;
   every task ran its targeted gate, and the controller's full runs closed the chain.)
+  **Even under the ceiling, "foreground" is not guaranteed.** The harness moves a long foreground
+  command to the background when a message arrives, and under memory pressure Claude Code's
+  reaper kills idle background shells: one gate died at 91% with 0 failures (2026-12-13). A gate
+  with no terminal marker is UNKNOWN: the implementer reports BLOCKED and does not commit. The
+  reaper says not to restart on your own, so the controller asks the user, re-runs the gate in
+  the foreground, and commits from the implementer's prepared message.
 - **Commit from Bash with `git commit -F <file>`**; on Windows see git-standards (the BOM rule). On
   machines with a command guard, `$(...)` in `-m` is denied.
 - **Say that committing is the implementer's job; only a push needs the user.** One fix agent
