@@ -123,6 +123,17 @@ unprompted. More generally, when a trade-off rests partly on familiarity, **ask*
 learning-curve argument once pushed a recommendation the wrong way. (promoted from a
 private memory, 2026-10-02)
 
+## Compiled languages for agent-built projects
+
+When a project will be written mostly by agents, the user leans towards compiled, statically typed
+languages: the compiler and type checker give agents fast, cheap feedback before a PR reaches review,
+and the result is a light binary to run. Stated 2026-12-15 while picking a language for a work MCP
+server: *"the more validation and quick feedback we can give the agents the better."* Rust is their
+first choice for their own projects. For a team, weigh who will review and maintain the code: they
+ruled Rust out at work themselves as "a horrible choice for the company" and proposed Go. Python is
+not ruled out (they "can be convinced either way"), so recommend the compiled option and name the
+team-fit question, rather than treating the preference as a rule.
+
 ## Give odds, not hedges
 
 The user deliberately reasons in probabilities. Give base rates, rough odds and explicit tail sizes, not hedged
