@@ -188,6 +188,18 @@ offered, each fitted to the latest constraint, before any goal was stated. The u
 we refined what the goals actually are?" Once four goals were written down and confirmed, the right
 shape and the right repo followed in two turns.
 
+## Confirm the tool runs there before designing for it
+
+Before designing a feature that lives in a deployment (CI gates, caches, PR comments, production
+config), ask whether the tool actually runs there yet, and how. A recipe or example in the project's
+own docs describes intent, not a setup anyone runs. Until it runs somewhere real, prefer features that
+help the way the tool is used today.
+
+Observed 2026-12-15 (a coverage-reporting CLI shipped as a GitHub Action): a run-history feature and
+then a weekly baseline with a PR drop gate were designed and red-teamed for CI. Both reviews kept
+finding wrong assumptions about the PR workflow, because the Action ran in no CI at all. Both designs
+were parked; one question at the start would have saved both rounds.
+
 ## Decompose the contested thing before choosing
 
 When a decision presents as a forced choice, check whether the thing being contested is actually one
