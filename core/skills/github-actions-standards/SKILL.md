@@ -614,6 +614,19 @@ jobs:
         run: npm run coverage
 ```
 
+### Quote Version Numbers
+YAML reads an unquoted `1.97` or `3.10` as a float, so trailing zeros vanish: `toolchain: 1.100`
+reaches the action as `1.1`, and `python-version: 3.10` as `3.1`. The input still looks valid, and the
+job installs the wrong version or fails to resolve one. Quote every version in `with:` and in matrix lists:
+```yaml
+- uses: dtolnay/rust-toolchain@<sha>
+  with:
+    toolchain: "1.100"
+- uses: actions/setup-python@vX
+  with:
+    python-version: "3.10"   # matrix too: python: ["3.10", "3.11"]
+```
+
 ### Caching Strategies
 ```yaml
 # npm cache
