@@ -42,6 +42,7 @@ Distinguish PRESENT / ABSENT / UNKNOWN, and never collapse the last two. Before 
 - **the-prediction-had-a-generator**: when a prediction loses, fix the program that produced it. A symmetric control cannot see a term on both sides: call the real predicate, never re-derive it.
 - **the-fetch-window-cannot-be-narrowed**: a range flag can be accepted and ignored. Re-fetch with another range and diff; identical bytes mean absence is unproven.
 - **verify-against-the-artifact**: two readings of one source prove only that it agrees with itself. Measure the running artifact, check its mtime, and treat a task notification as a report, not evidence.
+- **the-probe-ran-on-a-different-install**: a check is evidence about the instance it touched. Name the one production uses (image, runner, store) and confirm the probe hits it; a migration moves its verifiers too.
 - **the-filter-presupposed-the-answer**: when the question is what exists, enumerate; never select by name. Give the hypothesis you doubt an option only it would produce.
 - **resolved-without-a-measurement**: a note that closes a check names what measured it. Before planning to grep for a fact, confirm it was recorded.
 - **the-measurement-went-stale**: "measured <date>" about a system you do not control is dated evidence. Re-probe before building on it; keep the probe beside the claim.
