@@ -174,6 +174,12 @@ already written down still caused a park when it lived in a memory instead of th
   and `git diff`. A reviewer's `checkout <sha>` then `checkout main` parked the tree on the first
   commit and looked like data loss, twice; a soft "use git diff" line did not stop the second time,
   and the block stopped it across 5+ reviewers. The risky window is a clean tree between commits.
+- **Name a scratch directory in every dispatch, and say "write nothing outside it".** Without one,
+  subagents improvise: a reviewer backed a file up to `G:/tmp_inv_backup.rs`, an implementer logged to
+  `G:\tmp_red.log`, and another left `scratch_check.log` in the main checkout. Their own deletes were
+  then refused by the safety check (a delete outside the working tree), so cleanup fell to the user.
+  Once dispatches named a session scratch path, no more strays appeared (2026-12-16). Read-only
+  reviewers need it too: probe programs are writes.
 
 ## 3. Mutation evidence: demand a count, pre-registered
 

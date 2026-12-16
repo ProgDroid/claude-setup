@@ -185,3 +185,8 @@ does not exist, and a real thing reported as absent is silently dropped and neve
 **Tell:** the winning variant differs from the others in how much it does (cash deployed, exposure, sample, compute), not only in how.
 **Case:** a backtest ranked an S&P dip ladder above cash rebalancing (10.87% vs 10.72% a year), but that ladder spent all its cash at −20/−30% while the rebalance spent only the excess, so it won by holding less cash. With the ladder's steps sized like the real plan, rebalancing matched or beat it with a smaller worst fall (2026-11-25).
 **Countermeasure:** before ranking rules or strategies, hold the budget equal: the same spend, exposure, sample or compute for every variant. Then rank. A win that disappears at matched size was the budget, not the rule.
+
+### the-example-came-from-another-version
+**Tell:** a formula or convention is "confirmed" by one worked example taken from prose, with today's data plugged into it.
+**Case:** a fighting-game spec fixed `gap = next startup − advantage − 1` because Sol's strategy page says c.S (+3) into 2K is a 2-frame gap, and today's data gives 2K a 6-frame startup: 6 − 3 − 1 = 2. The page used its own 5-frame 2K, so it actually counts `startup − advantage`. It surfaced only when 14 entries of Ky's gap chart were encoded as tests: every one fitted `startup − advantage`, and the engine's own frame placement agreed (2026-12-16).
+**Countermeasure:** check a convention against several independent cases, and plug in the inputs the source itself states, not today's values. One match built from inputs of mixed versions is UNKNOWN: it can hold by coincidence in both directions.
