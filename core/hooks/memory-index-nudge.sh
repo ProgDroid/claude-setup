@@ -39,7 +39,10 @@ isnum "$CLAUDE_MD_LIMIT" || CLAUDE_MD_LIMIT=12000
 if [ -z "$PROJECT" ]; then
   # shellcheck source=lib-key.sh
   . "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/lib-key.sh" 2>/dev/null || exit 0
-  PROJECT="$(core_memory_key "$(pwd)")" || PROJECT=""
+  # pwd -W (Git Bash/MSYS) gives the Windows path even inside a mount such as /tmp, which
+  # plain pwd reports as /tmp/... and keys differently from the path Claude Code uses.
+  # Elsewhere -W is an invalid option and plain pwd answers.
+  PROJECT="$(core_memory_key "$(pwd -W 2>/dev/null || pwd)")" || PROJECT=""
 fi
 
 INDEX="$MEMORY_ROOT/$PROJECT/memory/MEMORY.md"
