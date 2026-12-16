@@ -10,6 +10,7 @@ description: Use when writing, reviewing or testing Rust code, or setting up a R
 - **Edition**: Always use `edition = "2024"` in `Cargo.toml`
 - **Workspace**: Use Cargo workspaces for multi-crate projects (`resolver = "3"`)
 - **Windows builds (Windows only)**: If using `aws-lc-sys` (e.g. for JWT), set `AWS_LC_SYS_PREBUILT_NASM=1` before building
+- **reqwest 0.13 on Windows**: its default TLS is rustls with aws-lc-rs, which needs NASM to build. Use `default-features = false` with `native-tls` plus the defaults you still need (e.g. `json`, `charset`, `http2`, `system-proxy`)
 
 ### Common Commands
 ```bash
@@ -78,6 +79,16 @@ self_named_module_files = "allow"
 wildcard_enum_match_arm = "allow"
 pattern_type_mismatch = "allow"
 std_instead_of_core = "allow"
+# Restriction lints, opted in one by one: they enforce "never unwrap/expect" below.
+unwrap_used = "warn"
+expect_used = "warn"
+```
+
+With those two, add a `clippy.toml` beside `Cargo.toml` so tests may still unwrap:
+
+```toml
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
 ```
 
 - **Local:** lints are `warn` (non-blocking); run bare `cargo clippy` so it honours this
