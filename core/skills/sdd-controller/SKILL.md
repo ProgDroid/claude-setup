@@ -96,6 +96,13 @@ detect that its own premise is false.
   BEFORE calling `push_in`, an order the game never uses; a reviewer's 20-line probe found it
   (2026-10-20). **A test must reproduce the production call order**, or it tests a different
   program.
+- **When the spec states an invariant, the plan carries a property test for it.** A rule the spec
+  phrases as "always", "never" or "equals" ("a deck is always valid", "compaction loses nothing")
+  is a property. Give each one a task that names the pattern (testing-standards § Property-Based
+  Tests) and the project function under test, so the property cannot drift onto a dependency. An
+  implementer can special-case an example test; it cannot special-case a property. The task
+  reviewer checks two things: the property calls the project's code, and a named mutant failed it.
+  (Adopted 2026-12-16 from outside practice; not yet measured in a run here.)
 - **A shared-type change and the consumers it breaks are one task.** A plan changed a query type
   from enums to `Option<String>` in Task 5, which deliberately broke the controller, and Tasks 6-8
   rewrote its consumers. Per-task gates compile the whole crate, so no task could pass alone. Run
@@ -187,6 +194,9 @@ repeatedly audited the controller too.
     system) enforcing the same rule, a boundary literal the code has since moved, or inputs on
     which the two constants agree.
 - **Run mutations against whole modules.** A `-k` filtered zero is UNKNOWN.
+- **A property test that survives a mutant is UNKNOWN after one run.** Its inputs are random, so
+  the survival may be luck. Re-run with a raised case count before calling the property weak (see
+  testing-standards § Property-Based Tests).
 - **When a fix adds a test, recount every pre-registered mutation on the lines it touches.**
 - Fail-first where possible: against the broken code before the fix lands.
 - **Revert a mutation with a targeted edit, never `git checkout <file>`.** The file usually also

@@ -1,6 +1,6 @@
 ---
 name: testing-standards
-description: Use when writing, reviewing or debugging tests in any language - test design, mutation checks, timing bounds, flake handling.
+description: Use when writing, reviewing or debugging tests in any language - test design, property-based tests, mutation checks, timing bounds, flake handling.
 ---
 
 # Testing Standards (Cross-Language)
@@ -439,6 +439,48 @@ reading disagreements: `core:sdd-controller` section 3):
 - **Commit, or take a fresh copy, immediately before each mutation, and restore from that.** Never
   revert with `git checkout <file>`: it also reverts any uncommitted work in the file, and a copy
   taken before later edits restores the old version just the same.
+
+## Property-Based Tests
+
+A property test states a rule that must hold for every valid input. The library generates the
+inputs, shrinks a failure to a minimal case and replays it on later runs. Reach for one wherever you
+can name an invariant or a reference implementation; keep example tests for behaviour you are still
+designing. Libraries: Rust `proptest`, Python `hypothesis`, TypeScript `fast-check` (pin the
+version through `core:version-discovery`).
+
+| Pattern | Shape | Typical target |
+|---------|-------|----------------|
+| Round-trip | `decode(encode(x)) == x` | parsers, serialisers, file formats |
+| Model | fast implementation == slow, obviously correct one | caches, indexes, optimised paths |
+| Invariant | the output keeps a stated rule (sorted *and* a permutation of the input) | data structures, validators |
+| Idempotence | `f(f(x)) == f(x)` | normalisers, migrations, sync steps |
+| Metamorphic | a known change to the input moves the output a known way (adding a filter never adds rows) | queries, scoring, search |
+| Stateful | random command sequences checked against an in-memory model | APIs, state machines, sync and CRDT code |
+
+Skip it for glue code, CRUD handlers and UI, where the only properties available restate the code.
+
+- **Point the property at your own code, not a dependency's.** One project's only property test
+  applied random multi-client edits straight to its CRDT library and checked they converged. That
+  proves the library merges; the project's own risk, that a rebuild from snapshot plus log equals a
+  rebuild from the full log, is where the property belonged (audited 2026-12-16).
+- **A property that restates the implementation proves nothing.** Reach the expected value by a
+  different route: a model, an inverse, or a relation between two calls.
+- **Generate the inputs production sees, edges included** (empty, maximum, duplicates, non-ASCII). A
+  generator that never emits the bad case is an example test with extra steps. Print a sample once
+  and look at it before trusting the property.
+- **Mutation checks still apply, but a property fails by chance.** A mutant that survives one run at
+  the default case count is UNKNOWN, not proof the property is weak: re-run it with a raised count
+  (`PROPTEST_CASES`, `max_examples`, `numRuns`) or several seeds before ruling. A kill on the first
+  run is a kill.
+- **Keep every failure.** proptest writes `proptest-regressions/`: commit it, as the proptest book
+  recommends, so CI and other machines replay the case. Hypothesis gitignores its own `.hypothesis/`
+  directory (since 6.152.0), so pin a found case with `@example(...)`. fast-check stores nothing: put
+  the reported `{ seed, path }` into a pinned test. In all three, also write the shrunk input as a
+  named example test.
+- **Fix the case count in the test so CI time stays put.** The defaults are 256 (proptest), 100
+  (Hypothesis) and 100 (fast-check). Hypothesis switches to its built-in derandomized `ci` profile
+  when the `CI` environment variable is set, so CI replays the same inputs and finds nothing new.
+  The search for new failures happens on local runs.
 
 ## Proving Behaviour Is Unchanged
 
