@@ -236,6 +236,18 @@ if !check_password(password, &user.hash) {
 }
 ```
 
+### `io::ErrorKind` Differs by OS
+
+Reading a path that runs through a regular file (`<file>/dir/x.toml`) fails with `NotFound`
+on Windows but `NotADirectory` on Linux. When you mean "missing", match both:
+
+```rust
+Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => { /* missing */ }
+```
+
+Tell: a fallback test that passes on Windows and fails only on Linux CI. In one project
+(2026-12-16), that failure skipped the image build, and nothing could be deployed until it was found.
+
 ## Logging
 
 Use the `log` crate macros. Never `eprintln!` or `println!` in production paths — they bypass the logging infrastructure.
