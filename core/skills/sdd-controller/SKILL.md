@@ -179,7 +179,13 @@ already written down still caused a park when it lived in a memory instead of th
   `G:\tmp_red.log`, and another left `scratch_check.log` in the main checkout. Their own deletes were
   then refused by the safety check (a delete outside the working tree), so cleanup fell to the user.
   Once dispatches named a session scratch path, no more strays appeared (2026-12-16). Read-only
-  reviewers need it too: probe programs are writes.
+  reviewers need it too: probe programs are writes. **Naming the directory is not enough; require
+  absolute paths for every redirect.** The next plan's dispatches named both the worktree and the
+  scratch path, and one implementer still left nine `cargo` logs (`t.log`, `red.log`, ...) and its
+  commit-message draft in the MAIN checkout's root: a bare `> t.log` lands in whatever directory
+  the shell is in, and the harness can reset that to the main checkout (2026-12-17). Write "every
+  `>` and `-F` file is an absolute path under <scratch>", and `git status` the main checkout after
+  each task.
 
 ## 3. Mutation evidence: demand a count, pre-registered
 
@@ -227,6 +233,12 @@ repeatedly audited the controller too.
   ignore rules cover, which only a force-add can produce. An implementer force-added its report
   from the gitignored SDD workspace into a feature commit; the task review and the whole-branch
   review both passed it, and it surfaced only in the merge's file list (2026-12-04).
+- **Check each task's `Co-Authored-By:` trailer with `git log --format=%B`.** Implementers on a
+  cheaper model sign commits with their OWN model name, even when the dispatch spells out the
+  exact trailer line: seven of a plan's Sonnet-run commits read "Claude Sonnet 5.5" against a
+  brief that gave the Opus line verbatim (2026-12-17). A squash merge with the right trailer
+  hides it; a plain merge keeps it. Catch it per task and have the implementer amend, or plan
+  the squash.
 - **Run the suite yourself once, at the end.** Reviewers are told not to re-run it, so every number
   in the chain comes from the implementer it measures. One controller gate closes the chain.
 - **An implementer's gate counts as yours only when three facts line up.** Every changed file's
