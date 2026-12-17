@@ -393,6 +393,12 @@ pick it up from the file alone without the conversation that produced it.
 Quality bar is expected to rise over time; concrete suggestions for raising it are welcome and should be
 offered proactively rather than waiting to be asked.
 
+**Minors at the end of a branch: fix the significant ones, file the rest as one bead.** When a review
+leaves minor findings at finishing time, fix the ones with user-visible or correctness effect before the
+merge (a false calendar note, a setup step that fails silently), each with a failing-first test, and
+file everything else as a single bead listing each item with its file and the fix. Do not hand them a
+long "deferred" list to remember; the bead is where they live. (Stated 2026-12-16.)
+
 
 ## Text that goes out under their name: no comma before "and"
 
