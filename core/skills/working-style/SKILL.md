@@ -88,6 +88,10 @@ Two corollaries worth applying directly:
   drop the check. Asked about an ~8 h verification run, they said *"can we shorten these checks
   rather than just not running them?"*; profiling the checker and batching its slowest step brought
   the full run back (2026-10-29).
+- **Steps the user must do go in full in the final message**, never only between tool calls or as
+  "the steps above". Giving them early so both can work in parallel is fine, but repeat them whole at
+  the end, and file them with the task. Four setup steps written mid-turn were missed, and the work
+  they unblocked slipped to the next session (2026-12-18).
 
 ## Prefer lean solutions, and offer deletion
 
