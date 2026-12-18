@@ -1,5 +1,5 @@
 {
-  "description": "Shared hooks: negative-result guard (an empty search is evidence, not proof) and the memory-index nudge (bytes)",
+  "description": "Shared hooks: negative-result guard (an empty search is evidence, not proof), the red-team gate (a fresh reviewer for each superpowers spec and plan) and the memory-index nudge (bytes)",
   "hooks": {
     "PostToolUse": [
       {
@@ -8,6 +8,16 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/negative-result-guard.sh\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/redteam-gate.sh\"",
             "timeout": 10
           }
         ]

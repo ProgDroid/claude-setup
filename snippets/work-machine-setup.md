@@ -20,7 +20,7 @@ Everything below this line is the prompt, addressed to the session that executes
 You are cleaning up a Linux machine whose `~/.claude` is tracked by a dotfiles git repo and has drifted.
 The `core` plugin from the `progdroid` marketplace (already added) now carries the shared workflow:
 shared rules, the `capture-learnings`, `synthesize-memories`, `sdd-controller` and `working-style`
-skills, the standards skills, and two hooks. Your job is to retire the hand-copied versions of those
+skills, the standards skills, and three hooks. Your job is to retire the hand-copied versions of those
 things (skills, includes and hooks) and connect the real ones. The `superpowers` plugin
 (`superpowers@superpowers-dev`, upstream `obra/superpowers`) is also in scope: Step 3 installs it.
 
@@ -294,8 +294,8 @@ echo "-- hooks configured in settings.json:"; jq '.hooks' "$HOME/.claude/setting
 
    This covers every `core` skill (`capture-learnings`, `synthesize-memories`, `sdd-controller`,
    `working-style`, the standards skills) and also looks for **hand-copied hooks**: a script under
-   `~/.claude/hooks/` or a `settings.json` hook that does what `memory-index-nudge.sh` or
-   `negative-result-guard.sh` does would fire twice next to the `core` hooks. List each as a candidate.
+   `~/.claude/hooks/` or a `settings.json` hook that does what `memory-index-nudge.sh`,
+   `negative-result-guard.sh` or `redteam-gate.sh` does would fire twice next to the `core` hooks. List each as a candidate.
 
    The `core` standards skills (`python-standards`, `rust-standards`, `testing-standards`, `git-standards`, and so on) replace
    the matching include files. Map each copied include to the `core` skill that replaced it and `diff` the two

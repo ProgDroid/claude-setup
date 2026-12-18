@@ -161,11 +161,11 @@ eq "$RC" "0" "cwd-derived run exits 0"
 OUT="$(cd "$TMP" && bash "$HOOK" --memory-root "$MEM" --claude-md "$NOCM" 2>"$ERR")"
 eq "$OUT" "" "no --project: a cwd with no index is silent"
 
-echo "== hooks.json holds exactly the two registrations =="
+echo "== hooks.json holds exactly the three registrations =="
 if command -v jq >/dev/null 2>&1; then
   got="$(jq -c '.hooks' "$HOOKS_JSON" 2>/dev/null)"
-  want_json='{"PostToolUse":[{"matcher":"Bash|Grep|Glob","hooks":[{"type":"command","command":"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/negative-result-guard.sh\"","timeout":10}]}],"SessionStart":[{"hooks":[{"type":"command","command":"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/memory-index-nudge.sh\"","timeout":10}]}]}'
-  eq "$got" "$want_json" "hooks.json .hooks equals the pre-registered two entries"
+  want_json='{"PostToolUse":[{"matcher":"Bash|Grep|Glob","hooks":[{"type":"command","command":"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/negative-result-guard.sh\"","timeout":10}]},{"matcher":"Write","hooks":[{"type":"command","command":"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/redteam-gate.sh\"","timeout":10}]}],"SessionStart":[{"hooks":[{"type":"command","command":"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/memory-index-nudge.sh\"","timeout":10}]}]}'
+  eq "$got" "$want_json" "hooks.json .hooks equals the pre-registered three entries"
   eq "$(jq -c '.hooks | keys' "$HOOKS_JSON" 2>/dev/null)" '["PostToolUse","SessionStart"]' "hooks.json registers no other event"
   eq "$(jq -c '.hooks.SessionStart[0] | has("matcher")' "$HOOKS_JSON" 2>/dev/null)" "false" "SessionStart entry has no matcher"
 else

@@ -430,8 +430,18 @@ go test -parallel 4 ./...
 ## Mutation Checks
 
 Break the code on purpose and confirm the test fails; a test that stays green against the bug it
-guards proves nothing. Two rules hold even for a quick check by hand (counts, pre-registration and
-reading disagreements: `core:sdd-controller` section 3):
+guards proves nothing. Where a tool exists, run it on the diff, never the whole repo, and read the
+survivors instead of chasing a score (library defaults and log text survive harmlessly):
+
+- **Rust**: `git diff main... > d.diff && cargo mutants --in-diff d.diff`. A small CLI: 104 mutants in
+  6 minutes, 4 survivors, all in bounds checks on input that a reviewed branch had left untested.
+- **Python**: `mutmut run`, with `only_mutate` set to the changed files. Native Windows needs mutmut 3.9+ and
+  the `mutmut` command: `python -m mutmut` dies there with a false out-of-memory error. Data files the
+  tests read go in `also_copy`.
+- **PHP**: `infection --git-diff-lines --git-diff-base=origin/main`. Needs a coverage driver (pcov or
+  Xdebug) and PHPUnit, or an adapter. (From its docs; not yet run by us.)
+
+By hand, two rules always hold (the rest: `core:sdd-controller` section 3):
 
 - **Assert the mutation applied, and make the test run depend on it** (`mutate && test`). A failed
   mutation followed by a test run on its own line runs against the unmutated file and prints a

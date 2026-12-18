@@ -19,15 +19,17 @@ Across ten slices of one project, the review layer's best catches were errors in
 spec or dispatch, not in implementer code. A brief is the implementer's entire world; it cannot
 detect that its own premise is false.
 
-- **Verify every premise before writing it as an instruction.** "Never background cargo" rested on
-  an unchecked memory and stalled three agents. A dispatch saying "passing `:token` is harmless" was
-  false (Vue writes fallthrough attrs to the DOM) and steered an implementer into a token leak.
-  **A "this is safe" in a dispatch is an unverified claim until checked.**
+- **Run every load-bearing premise; reading it is not enough.** A plan opens with the 3-6 claims
+  about TODAY's behaviour it rests on, each with the command, test or query that settles it and its
+  output, or `unrun` and why. Keep them apart from promises (true only afterwards, so their test must
+  fail today). A claim about who a change affects lists every production writer of the field. In one
+  slice all 7 plan defects were found by running code, none by reading. "Never background cargo"
+  rested on an unchecked memory and stalled three agents; "passing `:token` is harmless" was false
+  and steered an implementer into a token leak. **A "this is safe" in a dispatch is a premise too.**
 - **When a reviewer flags something the plan mandated, the PLAN is the defect.** Fix the plan, then
   the code, then say so in the commit. Never let an implementer comply its way into a bug.
-- **Check each brief against the code before dispatching it.** Reading load-bearing assumptions
-  (column names, fixture names, prices, whether a guard has a test) found 6 plan defects in one
-  run before any implementer saw them. Settle documentation questions in the controller.
+- **Check each brief against the code before dispatching it** (column names, fixtures, prices,
+  whether a guard has a test): 6 plan defects in one run. Settle documentation questions yourself.
 - **An extracted brief is a FROZEN COPY.** After any upstream correction, re-extract every brief
   already written.
 - **Re-read the spec end-to-end after a mid-flight design change**, and sync it to what shipped
@@ -187,39 +189,28 @@ already written down still caused a park when it lived in a memory instead of th
   `>` and `-F` file is an absolute path under <scratch>", and `git status` the main checkout after
   each task.
 
-## 3. Mutation evidence: demand a count, pre-registered
+## 3. Mutation evidence: a tool for the breadth, named mutants for the rest
 
-Asking "did it fail?" invites a yes. Asking **"how many failed, and which?"** audits the tests, and
-repeatedly audited the controller too.
+**Where the language has a mutation tool, run it once on the branch diff before the final review**,
+in the background (commands: testing-standards § Mutation Checks). Read each survivor: a real gap gets
+a test, a harmless one gets a word of why. There is no score to reach. Don't also ask implementers for
+hand mutations of ordinary conditions; the tool covers those. Hand mutants are for what it cannot
+express (a removed guard, a seam between tasks, a wrong call order) and for languages without a tool
+(GDScript). For those, asking "did it fail?" invites a yes; ask **"how many failed, and which?"**
 
-- **Name the mutation exactly** (line, from, to), state which test must fail, and write the expected
-  count down first. Let implementers pre-register their own; theirs beat the plan's predictions.
-- **Count the list, never derive it.** Three predictions in one session lost to mental arithmetic.
-- **Assert the mutation anchor matches EXACTLY once**, CRLF included. Otherwise it widens silently
-  (one `sed` hit three functions) or never applies (a zero that is really `BROKEN MUTANT`).
-- **A mutation must leave the code runnable and must change behaviour.** Breaking a SQL placeholder
-  "failed" 22 tests and tested nothing. Rewording a log message tests your phrasing.
-- **Read disagreements by direction:**
-  - **Overshoot** → suspect the mutant first (crash, wider match), then the test's name.
-  - **Undershoot** → suspect the tests; a survivor is often the headline assertion.
-  - **Zero** → before calling the test weak, check for a duplicated guard, a lower layer (DB, type
-    system) enforcing the same rule, a boundary literal the code has since moved, or inputs on
-    which the two constants agree.
-- **Run mutations against whole modules.** A `-k` filtered zero is UNKNOWN.
-- **A property test that survives a mutant is UNKNOWN after one run.** Its inputs are random, so
-  the survival may be luck. Re-run with a raised case count before calling the property weak (see
-  testing-standards § Property-Based Tests).
-- **When a fix adds a test, recount every pre-registered mutation on the lines it touches.**
-- Fail-first where possible: against the broken code before the fix lands.
-- **Revert a mutation with a targeted edit, never `git checkout <file>`.** The file usually also
-  holds the task's uncommitted work: one implementer's checkout revert wiped two of its own fixes.
-  It noticed and redid them, and the scoped re-review then had to prove the commit held them and no
-  leftover mutant (2026-10-20). Put this in the dispatch whenever a fix round includes a mutation.
-- **A revert from a backup copy leaves the build stale.** Moving back a copy taken before the
-  mutation restores an mtime older than the mutated build, so cargo (which fingerprints by mtime)
-  silently reused the mutated binary: a `cargo build` with REAL_EXIT=0 had run on a mutated crate,
-  and the tell was a "never used" warning only the mutation could cause (2026-10-11). `touch` the
-  restored file, or revert with `git show HEAD:<path> > <path>`.
+- **Name the mutation exactly** (line, from, to) and which test must fail, and write the expected
+  count down first, by counting the list. Let implementers pre-register their own.
+- **Assert the anchor matches EXACTLY once**, CRLF included. Otherwise it widens silently (one `sed`
+  hit three functions) or never applies. The mutant must still run and must change behaviour:
+  breaking a SQL placeholder "failed" 22 tests and tested nothing.
+- **Read disagreements by direction.** Overshoot: suspect the mutant (crash, wider match), then the
+  test's name. Undershoot: suspect the tests. Zero: first check for a duplicated guard, a lower layer
+  (DB, type system) enforcing the rule, or inputs on which both versions agree.
+- **Run mutations against whole modules** (a `-k` filtered zero is UNKNOWN), and recount when a fix
+  adds a test. A property test that survives is UNKNOWN after one run: raise its case count.
+- **Restore with a targeted edit, then `touch` the file.** `git checkout <file>` wiped two of an
+  implementer's uncommitted fixes, and a restored backup's older mtime made cargo reuse the mutated
+  binary with REAL_EXIT=0. Put this in any dispatch that includes a mutation.
 
 ## 4. Verify reports, including the reviewers'
 
@@ -343,13 +334,12 @@ every Important finding in one run came from a named risk.
   20 left unfixed (2026-08-14). The same applies to a plan step that promises a correction: check
   that the step's text actually contains it.
 
-- **Name "every preview of an outcome against the action that produces it" as a final-review risk.**
-  A debug indicator drew where a grab's swap would leave the target, computed from the player's
-  position before the press; the grab warps first, so at range the line was up to 2 m off. Its
-  test compared the drawn line with the same pre-warp formula, a symmetric control, and the
-  per-task review approved it. The final review caught it (2026-10-19). Fix shape: one helper that
-  both the action and the preview call, tested against a hand-computed value in a setup where the
-  action changes the inputs.
+- **Five risks to name whenever the branch touches them**, each a case that has let a defect through:
+  undo every setting it sets; records that existed before the change; the rules a sibling feature
+  already enforces; every other writer of the same field; whatever consumes what it queues.
+- **Name "every preview of an outcome against the action that produces it" too.** A debug line drew
+  a swap from the position before the warp, up to 2 m off, and its test repeated the same formula.
+  Both should call one helper, tested against a hand-computed value where the action moves the inputs.
 
 - **Before pushing to a public repo, scan the commit messages and the WHOLE tree, not only the
   diff.** Per-task privacy scans read only the code changes. The branch's own messages, written

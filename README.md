@@ -17,7 +17,7 @@ So anything that should work both locally and in a cloud session lives here rath
 | Path | Contents |
 |---|---|
 | `.claude-plugin/marketplace.json` | Marketplace catalog |
-| `core/` | Shared plugin installed on every machine: rules, memory curation, learning capture, working style, SDD controller, the home-only promotion script (no pinned version) |
+| `core/` | Shared plugin installed on every machine: rules, memory curation, learning capture, working style, SDD controller, the red-team gate, the home-only promotion script (no pinned version) |
 | `personal/` | Home-only plugin: agents, the OpenCode adapter; declares `core` as a dependency |
 | `scripts/` | `run-all-tests.sh`, `check-rules-budget.sh`, `privacy-scan.sh`, `linux-skip.txt` |
 | `.github/workflows/ci.yml` | CI: all tests on Linux, rules budget, gitleaks |

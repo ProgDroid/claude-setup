@@ -1,5 +1,5 @@
 {
-  "description": "Cloud-session memory, the superpowers red-team gate, and a Windows command guard",
+  "description": "Cloud-session memory, the handoff routine, and a Windows command guard",
   "hooks": {
     "SessionStart": [
       {
@@ -44,16 +44,6 @@
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/redteam-gate.sh\"",
-            "timeout": 10
-          }
-        ]
-      },
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
