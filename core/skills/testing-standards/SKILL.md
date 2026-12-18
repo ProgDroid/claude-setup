@@ -476,8 +476,11 @@ Skip it for glue code, CRUD handlers and UI, where the only properties available
 - **A property that restates the implementation proves nothing.** Reach the expected value by a
   different route: a model, an inverse, or a relation between two calls.
 - **Generate the inputs production sees, edges included** (empty, maximum, duplicates, non-ASCII). A
-  generator that never emits the bad case is an example test with extra steps. Print a sample once
-  and look at it before trusting the property.
+  generator that never emits the bad case is an example test with extra steps. Printing a sample is
+  not enough: count how many cases reach each interesting state, and put a known bug back to see the
+  property fail. (2026-12-18: fields drawn independently moved a shown date in 1 of 256 cases, and
+  the property passed with its own bug restored. Start from a realistic state and add steps that
+  change one thing.)
 - **Mutation checks still apply, but a property fails by chance.** A mutant that survives one run at
   the default case count is UNKNOWN, not proof the property is weak: re-run it with a raised count
   (`PROPTEST_CASES`, `max_examples`, `numRuns`) or several seeds before ruling. A kill on the first
@@ -491,6 +494,8 @@ Skip it for glue code, CRUD handlers and UI, where the only properties available
   (Hypothesis) and 100 (fast-check). Hypothesis switches to its built-in derandomized `ci` profile
   when the `CI` environment variable is set, so CI replays the same inputs and finds nothing new.
   The search for new failures happens on local runs.
+  In proptest, a count set in code (`with_cases`) ignores `PROPTEST_CASES`: keep the default config
+  (256), which honours it, or read the variable yourself.
 
 ## Proving Behaviour Is Unchanged
 
