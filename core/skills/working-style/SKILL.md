@@ -32,11 +32,11 @@ proposing a phased roadmap they would have to remember to resume. (A data-analys
 
 **A date-gated follow-up is the same failure.** Twice in one session: *"I'd rather not have date
 gated stuff"* and *"settle it as keep today, I don't want date-gated stuff that I will forget."*
-(Setup work, 2026-10-17.) When something is "blocked until <date>", first look for the
-route that un-gates it today. A live check waiting for a budget reset ran the same afternoon on
-another provider's key, and cost $0.05. When a measurement window is what gates it, score it now on
-the evidence in hand, state how strong that evidence is, and replace the calendar date with an event
-that reopens the decision by itself (e.g. a new `recurred:` date). Never leave the user a date to remember.
+(2026-10-17.) It recurred 2026-12-18 in another project, with six observation checks open at once.
+**File a dated check only when no test can answer it now and its result would change what we do.**
+Otherwise look for the route that un-gates it today: a live check waiting for a budget reset ran the
+same afternoon on another provider's key, for $0.05. Or score it now on the evidence in hand, say how
+strong it is, and name an event that reopens it. Never leave the user a date to remember.
 
 **Passion projects are the exception: there the scope growth is the risk.** For a project the user cares
 about (a game, 2026-10-06), they named their own stall pattern: *"I put too much baggage
