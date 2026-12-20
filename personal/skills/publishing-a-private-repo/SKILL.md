@@ -44,6 +44,9 @@ identical. Before believing "no secrets", run the same probe for a string you kn
 order, so a capped result can stop before it reaches the directory you cared about. Capture into
 a variable and test emptiness instead.
 
+**A search for the owner's name cannot find anyone else's.** List every quoted capitalised name in
+the tree and read the list. Test fixtures and "evidence" in specs are where live data ends up.
+
 Finding an env var *name* like `MODAL_TOKEN_ID` is correct and expected. You are looking for
 values.
 
