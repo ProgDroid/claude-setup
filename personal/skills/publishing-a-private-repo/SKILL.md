@@ -1,6 +1,6 @@
 ---
 name: publishing-a-private-repo
-description: Use when making an existing private repository public - open-sourcing a personal project, publishing a portfolio piece, or flipping visibility on GitHub. Covers the secrets and personal-data sweep, whether history needs rewriting, the ordering that keeps old commits from ever being public, and verifying against the published bytes rather than local state.
+description: Use when making an existing private repository public - open-sourcing a personal project, publishing a portfolio piece, or flipping visibility on GitHub. Covers the secrets and personal-data sweep, whether history needs rewriting, why a force push does not hide old commits and a new repo does, and verifying against the published bytes rather than local state.
 ---
 
 # Publishing a private repo
@@ -113,16 +113,24 @@ git add -A && git commit -F <message-file>
 git branch -D main -q && git branch -m main
 ```
 
-## 6. Ordering: force-push while STILL PRIVATE, then flip
+## 6. Rewritten history goes to a NEW repo, never a force push
 
-This is the step whose order actually matters.
+If nothing was rewritten, just change the visibility. If history was rewritten to remove
+something private:
 
-1. Force-push the rewritten history **while the repo is private**.
-2. *Then* change visibility.
+1. Rename the private repo (`<repo>-archive`) and leave it private.
+2. Create a new repo under the original name and push only the clean commit to it.
+3. Re-create what does not carry over: description, topics, secrets, branch rules. A GHCR package
+   needs the new repo added by hand, with the Write role, under its Manage Actions access.
 
-Done this way the old commits were never publicly visible, not even as unreachable objects
-addressable by SHA. Flip first and rewrite second, and there is a window during which anyone
-could read exactly what you were trying to remove — and GitHub keeps unreachable objects around.
+**A force push does not hide the old commits.** In the public repo they can still be fetched by
+SHA, and the public activity log lists those SHAs (measured 2026-12-20, bazarr-whisper-modal, four
+months after its release squash). Whether that push came before or after the flip was not recorded,
+so do not count on "force-push while private" to prevent it. Already public? The same steps work:
+make the old repo private first, then rename it.
+
+Verify without a login: `https://github.com/<owner>/<repo>/commit/<old sha>` must return 404, and
+the clean commit 200 as the control.
 
 ## 7. Add what makes it usable
 
@@ -164,7 +172,8 @@ separate. Say this out loud rather than letting a green checkmark imply the goal
 - [ ] Local tool state gitignored and untracked; `git ls-files` read in full
 - [ ] History rewrite decided by whether the string is already public elsewhere
 - [ ] Backup tag created locally and NOT pushed
-- [ ] Force-push completed **while private**
+- [ ] Rewritten history pushed to a NEW repo; the old one renamed and still private
+- [ ] Every old SHA returns 404 without a login, and the clean commit returns 200
 - [ ] LICENSE and a followable README present
 - [ ] Visibility flipped, topics set
 - [ ] Removal and retention verified against `raw.githubusercontent.com`
