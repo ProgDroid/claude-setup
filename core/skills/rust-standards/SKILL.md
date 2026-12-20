@@ -104,6 +104,10 @@ allow-expect-in-tests = true
   toolchain step and in the Dockerfile's `FROM rust:` builder. Bump all three together, then clear
   what the new clippy reports. Before trusting a local clippy run, `rustup show active-toolchain`
   should match CI's.
+  Give the builder image the runtime stage's Debian release too (`rust:1.x.y-slim-bookworm` for a
+  `debian:bookworm-slim` runtime): plain `-slim` follows Debian's newest, and its binary can want a
+  newer glibc than the runtime has (2026-12-20: `GLIBC_2.39` wanted, 2.36 present).
+  After a bump, run clippy with `--keep-going`: errors in the lib hide those in the test targets.
 - **Starting a Rust project:** ensure `Cargo.toml` has the block above (pedantic + nursery). It is
   the single source of truth read by CI and manual runs, so add it rather than passing clippy
   flags on the command line. Remediate with `cargo clippy --fix --allow-dirty --all-targets`;
