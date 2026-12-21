@@ -28,6 +28,11 @@ cargo test --workspace               # Run all tests
 cargo test --workspace -- --nocapture  # Show stdout
 cargo test <test_name>               # Run specific test
 
+# Slow local builds on Windows: build on the fastest drive, without debug symbols
+# (cue, 2026-12-21: 6m38s -> 36 s from nothing; measured together, not separately).
+# Use a second folder for clippy so both can run at once; delete the folders afterwards.
+CARGO_TARGET_DIR=<folder on the fast drive> CARGO_PROFILE_DEV_DEBUG=0 cargo test
+
 # Offline query cache (sqlx)
 DATABASE_URL=postgres://... cargo sqlx prepare --workspace
 # Commit .sqlx/ so CI doesn't need a live DB
