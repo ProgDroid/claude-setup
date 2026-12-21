@@ -435,6 +435,9 @@ survivors instead of chasing a score (library defaults and log text survive harm
 
 - **Rust**: `git diff main... > d.diff && cargo mutants --in-diff d.diff`. A small CLI: 104 mutants in
   6 minutes, 4 survivors, all in bounds checks on input that a reviewed branch had left untested.
+  On Windows run it `--in-place` in a throwaway `git worktree`, one job at a time, split with
+  `--shard k/n`: its own copy includes git-ignored files (896 MB once), and a `-j 4` run was killed
+  for low memory at 81 of 135 mutants (2026-12-21).
 - **Python**: `mutmut run`, with `only_mutate` set to the changed files. Native Windows needs mutmut 3.9+ and
   the `mutmut` command: `python -m mutmut` dies there with a false out-of-memory error. Data files the
   tests read go in `also_copy`.
