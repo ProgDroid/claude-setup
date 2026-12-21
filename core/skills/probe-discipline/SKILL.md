@@ -190,3 +190,8 @@ does not exist, and a real thing reported as absent is silently dropped and neve
 **Tell:** a formula or convention is "confirmed" by one worked example taken from prose, with today's data plugged into it.
 **Case:** a fighting-game spec fixed `gap = next startup − advantage − 1` because Sol's strategy page says c.S (+3) into 2K is a 2-frame gap, and today's data gives 2K a 6-frame startup: 6 − 3 − 1 = 2. The page used its own 5-frame 2K, so it actually counts `startup − advantage`. It surfaced only when 14 entries of Ky's gap chart were encoded as tests: every one fitted `startup − advantage`, and the engine's own frame placement agreed (2026-12-16).
 **Countermeasure:** check a convention against several independent cases, and plug in the inputs the source itself states, not today's values. One match built from inputs of mixed versions is UNKNOWN: it can hold by coincidence in both directions.
+
+### the-cause-postdated-the-effect
+**Tell:** a fault you found would fully explain the breakage, and nobody has dated either one.
+**Case:** an import job was dead for months. An expired certificate was blamed, but the job's last good run was sixteen days before the expiry (2026-12-21).
+**Countermeasure:** date the cause and the effect from artifacts (the job's last success, `git log`) before naming a cause. If the effect came first, look for another cause.

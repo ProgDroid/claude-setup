@@ -55,3 +55,4 @@ Distinguish PRESENT / ABSENT / UNKNOWN, and never collapse the last two. Before 
 - **the-meter-was-pinned-at-its-ceiling**: a reading at a meter's limit means "at least the limit". Tell: several readings on one round number. Control beyond the range.
 - **the-winner-spent-more**: before ranking rules or strategies, hold the budget (spend, exposure, sample) equal. Tell: the winner differs in how much it does, not only how.
 - **the-example-came-from-another-version**: a convention confirmed by one prose example with today's data plugged in is UNKNOWN. Check several cases, using the inputs the source states.
+- **the-cause-postdated-the-effect**: a fault that would explain a breakage is not its cause until both are dated. If the effect came first, keep looking.
